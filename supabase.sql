@@ -118,3 +118,58 @@ grant execute on function public.create_trip(text,text,date,jsonb), public.get_t
   public.update_trip(uuid,text,text), public.add_person(uuid,text,text), public.rename_person(uuid,text,text),
   public.remove_person(uuid,text), public.delete_trip(uuid), public.save_expense(uuid,uuid,jsonb),
   public.delete_expense(uuid,uuid) to anon, authenticated;
+-- Atualização: viagens encerradas
+alter table public.trips add column if not exists closed_at timestamptz;
+
+create or replace function public.set_trip_closed(p_id uuid, p_closed boolean)
+returns void language sql security definer set search_path = public as $$
+  update trips set closed_at = case when p_closed then coalesce(closed_at, now()) else null end, updated_at = now()
+  where id = p_id;
+$$;
+
+create or replace function public.get_trip(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare t trips;
+begin
+  select * into t from trips where id = p_id;
+  if not found then return null; end if;
+  return jsonb_build_object(
+    'id', t.id, 'name', t.name, 'cur', t.cur, 'start', t.start, 'people', t.people, 'updated_at', t.updated_at,
+    'closed_at', t.closed_at,
+    'expenses', coalesce((select jsonb_agg(jsonb_build_object('id', e.id) || e.data order by e.created_at)
+                          from expenses e where e.trip_id = t.id), '[]'::jsonb));
+end $$;
+
+create or replace function public.list_trips(p_ids uuid[])
+returns json language sql stable security definer set search_path = public as $$
+  select coalesce(json_agg(json_build_object('id', id, 'name', name, 'cur', cur, 'start', start,
+    'n', jsonb_array_length(people), 'closed', closed_at is not null) order by created_at desc), '[]'::json)
+  from trips where id = any(p_ids[1:100]);
+$$;
+
+create or replace function public.save_expense(p_trip uuid, p_id uuid, p_data jsonb)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_closed timestamptz;
+begin
+  select closed_at into v_closed from trips where id = p_trip;
+  if not found then raise exception 'viagem nao encontrada'; end if;
+  if v_closed is not null and coalesce(p_data->>'kind','') <> 'pay' then raise exception 'Viagem encerrada. Reabra para lancar despesas.'; end if;
+  if (select count(*) from expenses where trip_id = p_trip) >= 2000 then raise exception 'limite de despesas'; end if;
+  insert into expenses(id, trip_id, data) values (p_id, p_trip, p_data - 'id')
+  on conflict (id) do update set data = excluded.data, updated_at = now() where expenses.trip_id = p_trip;
+  perform touch(p_trip);
+end $$;
+
+create or replace function public.delete_expense(p_trip uuid, p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from trips where id = p_trip and closed_at is not null)
+     and exists (select 1 from expenses where id = p_id and trip_id = p_trip and coalesce(data->>'kind','') <> 'pay') then
+    raise exception 'Viagem encerrada. Reabra para apagar despesas.';
+  end if;
+  delete from expenses where id = p_id and trip_id = p_trip;
+  perform touch(p_trip);
+end $$;
+
+revoke execute on function public.set_trip_closed(uuid, boolean) from public;
+grant execute on function public.set_trip_closed(uuid, boolean) to anon, authenticated;

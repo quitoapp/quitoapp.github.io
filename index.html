@@ -91,6 +91,16 @@ textarea{width:100%;min-height:160px;font:14px/1.4 Overpass,sans-serif;border-ra
 @media(prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
 .join{display:flex;gap:8px;margin-top:8px}.join input{flex:1}
 .share{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;padding:8px 16px;font-weight:600;text-decoration:none}
+a.wa{background:#1f8f4e;color:#fff;border:1.5px solid #1f8f4e}
+.sheet textarea{min-height:96px}
+.shbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.shbtns>*{flex:1 1 160px}
+.closed{display:inline-block;background:var(--ink);color:var(--land);border-radius:999px;padding:4px 12px;font-size:14px;font-weight:600;margin-top:10px}
+.endrow{display:flex;justify-content:flex-end;margin-top:12px}
+.endrow button{background:var(--card)}
+.final{background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:16px;margin-top:16px}
+.final h2{margin-top:0}
+.tag{font-size:12px;font-weight:600;background:var(--ink);color:var(--land);border-radius:999px;padding:2px 8px;margin-inline-start:6px;vertical-align:middle}
 .sync{font-size:13px;color:var(--soft);text-align:center;margin-top:24px}
 </style>
 </head>
@@ -141,7 +151,7 @@ async function loadTrip(id,quiet){
  try{const t=await rpc('get_trip',{p_id:id});if(!cur||cur.id!==id)return;
   if(!t){cur={id,_missing:true,people:[]};exps=[];renderTrip();return}
   if(quiet&&cur.updated_at===t.updated_at&&!cur._loading)return;
-  exps=t.expenses||[];delete t.expenses;cur=t;remember(id);lastSync=Date.now();renderTrip()}
+  const first=!!cur._loading;exps=t.expenses||[];delete t.expenses;cur=t;if(first&&t.closed_at&&tab==='desp')tab='acerto';remember(id);lastSync=Date.now();renderTrip()}
  catch(e){if(!quiet)fail(e);if(cur&&cur._loading){cur._err=true;renderTrip()}}
 }
 async function act(fn){busy++;try{await fn();return true}catch(e){fail(e);return false}finally{busy--;if(cur&&!cur._missing)await loadTrip(cur.id)}}
@@ -172,7 +182,7 @@ function renderHome(){
  if(!configured){$('#mn').innerHTML='<div class="note"><b>Falta configurar o banco de dados.</b> Abra o arquivo config.js e cole o Project URL e a chave publishable do seu projeto Supabase.</div>';return}
  const list=trips||[];
  $('#mn').innerHTML=`<div class="acts" style="margin-top:16px"><h2 style="margin:0">Suas viagens</h2><button class="pri" data-a="newtrip">+ Nova viagem</button></div>
- ${trips===null?'<p class="empty">Carregando viagens…</p>':list.length?'<div class="trips">'+list.map(t=>`<button class="trip" data-open="${esc(t.id)}"><b>${esc(t.name)}</b><span>${Number(t.n)||0} pessoas · ${esc(t.cur)}${t.start?' · '+esc(fmtDate(t.start)):''}</span></button>`).join('')+'</div>':'<p class="empty">Nenhuma viagem neste aparelho ainda. Crie uma nova ou abra o link que alguém te mandou.</p>'}
+ ${trips===null?'<p class="empty">Carregando viagens…</p>':list.length?'<div class="trips">'+list.map(t=>`<button class="trip" data-open="${esc(t.id)}"><b>${esc(t.name)}${t.closed?'<span class="tag">Encerrada</span>':''}</b><span>${Number(t.n)||0} pessoas · ${esc(t.cur)}${t.start?' · '+esc(fmtDate(t.start)):''}</span></button>`).join('')+'</div>':'<p class="empty">Nenhuma viagem neste aparelho ainda. Crie uma nova ou abra o link que alguém te mandou.</p>'}
  <h2>Recebeu um convite?</h2><form class="join" id="fjoin"><input id="jl" placeholder="Cole aqui o link da viagem" aria-label="Link da viagem"><button>Abrir</button></form>
  <div class="note"><b>Como instalar no celular:</b> no iPhone, abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". No Android, abra no Chrome, toque no menu ⋮ e depois em "Adicionar à tela inicial" ou "Instalar app".</div>`;
 }
@@ -182,25 +192,26 @@ function renderTrip(){
  if(cur._missing){$('#hd').innerHTML=back+'<h1>Viagem não encontrada</h1>';$('#mn').innerHTML='<p class="empty">O link pode estar errado ou a viagem foi apagada.</p><div class="acts"><span></span><button data-a="forget">Tirar da minha lista</button></div>';return}
  if(cur._loading){$('#hd').innerHTML=back+'<h1>Carregando…</h1>';$('#mn').innerHTML=cur._err?'<p class="empty">Não foi possível carregar. Verifique a internet.</p><div class="acts"><span></span><button data-a="retry">Tentar de novo</button></div>':'<p class="empty">Carregando viagem…</p>';return}
  document.title=cur.name+' · '+APP;
- const {b,paid,cons}=balances();const tot=exps.filter(x=>x.kind!=='pay').reduce((a,x)=>a+x.amt,0);const n=cur.people.length||1;
+ const closed=!!cur.closed_at;const {b,paid,cons}=balances();const tot=exps.filter(x=>x.kind!=='pay').reduce((a,x)=>a+x.amt,0);const n=cur.people.length||1;
  $('#hd').innerHTML=`${back}<h1>${esc(cur.name)}</h1><p class="sub">${cur.people.map(p=>esc(p.name)).join(', ')||'Sem participantes'}</p>
- <div class="stats"><div class="stat"><small>Total gasto</small><strong>${M(tot)}</strong></div><div class="stat"><small>Média por pessoa</small><strong>${M(Math.round(tot/n))}</strong></div><div class="stat"><small>Despesas</small><strong>${exps.filter(x=>x.kind!=='pay').length}</strong></div></div>`;
- const tabs=[['desp','Despesas'],['acerto','Acerto'],['pessoas','Pessoas']];
+ <div class="stats"><div class="stat"><small>Total gasto</small><strong>${M(tot)}</strong></div><div class="stat"><small>Média por pessoa</small><strong>${M(Math.round(tot/n))}</strong></div><div class="stat"><small>Despesas</small><strong>${exps.filter(x=>x.kind!=='pay').length}</strong></div></div>${closed?`<span class="closed">Viagem encerrada em ${esc(new Date(cur.closed_at).toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:'numeric'}))}</span>`:exps.length?'<div class="endrow"><button data-a="endtrip">Encerrar viagem</button></div>':''}`;
+ const tabs=closed?[['acerto','Resumo final'],['desp','Despesas'],['pessoas','Pessoas']]:[['desp','Despesas'],['acerto','Acerto'],['pessoas','Pessoas']];
  let h=`<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}">${l}</button>`).join('')}</div>`;
  if(tab==='desp'){
+  if(closed)h+='<p class="hint">Viagem encerrada: as despesas ficam só para consulta. Para mudar algo, reabra a viagem no Resumo final.</p>';
   if(!exps.length)h+='<p class="empty">Nenhuma despesa ainda. Toque em "+ Despesa" para registrar quem pagou o quê.</p>';
   else{const s=exps.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));let last='';for(const x of s){if(x.date!==last){h+=`<div class="day">${esc(fmtDate(x.date))}</div>`;last=x.date}
    if(x.kind==='pay')h+=`<div class="row pay"><button class="rowb" data-edit="${esc(x.id)}"><span class="ic">→</span><span class="tx"><b>${esc(pname(x.payer))} pagou ${esc(pname(x.to))}</b><span>Acerto de contas</span></span><span class="am">${M(x.amt)}</span></button></div>`;
    else{const c=CATS.find(c=>c[0]===x.cat)||CATS[6];const sh=shares(x);const k=Object.keys(sh).filter(k=>sh[k]>0).length;h+=`<div class="row"><button class="rowb" data-edit="${esc(x.id)}"><span class="ic" title="${c[1]}">${c[2]}</span><span class="tx"><b>${esc(x.desc)}</b><span>${esc(pname(x.payer))} pagou · ${k===cur.people.length?'todos':k+(k===1?' pessoa':' pessoas')}${x.mode==='eq'?'':x.mode==='val'?' · valores':' · cotas'}</span></span><span class="am">${M(x.amt)}</span></button></div>`}}}
  }else if(tab==='acerto'){
+  const st=settle(b);const xf=st.length?st.map(s=>`<div class="xfer"><div class="t">${esc(pname(s.from))} paga para ${esc(pname(s.to))}<strong>${M(s.amt)}</strong></div><button data-pay="${esc(s.from)}|${esc(s.to)}|${s.amt}">Marcar como pago</button></div>`).join(''):`<p class="empty">${exps.some(x=>x.kind==='pay')?'Tudo quitado. Ninguém deve mais nada.':'Tudo certo, ninguém deve nada.'}</p>`;
+  if(closed)h+=`<div class="final"><h2>Acerto final</h2><p class="hint">Quando alguém pagar, toque em "Marcar como pago".</p>${xf}<div class="shbtns"><button class="pri" data-a="sharesum">Enviar resumo para a turma</button></div></div>`;
   const max=Math.max(1,...Object.values(b).map(Math.abs));
   h+='<h2>Saldos</h2><p class="hint">Positivo: tem a receber. Negativo: tem a pagar.</p>';
   h+=cur.people.map(p=>{const v=b[p.id]||0;const w=Math.abs(v)/max*50;return`<div class="bal"><span>${esc(p.name)}</span><div class="bar"><i style="${v>=0?'left:50%':'right:50%'};width:${w}%;background:${v>=0?'var(--good)':'var(--mag)'}"></i></div><span class="v ${v>0?'pos':v<0?'neg':''}">${v>0?'+':''}${M(v)}</span></div>`}).join('');
-  const st=settle(b);
-  h+='<h2>Quem paga quem</h2>';
-  h+=st.length?st.map(s=>`<div class="xfer"><div class="t">${esc(pname(s.from))} paga para ${esc(pname(s.to))}<strong>${M(s.amt)}</strong></div><button data-pay="${esc(s.from)}|${esc(s.to)}|${s.amt}">Marcar como pago</button></div>`).join(''):'<p class="empty">Tudo certo, ninguém deve nada.</p>';
+  if(!closed)h+='<h2>Quem paga quem</h2>'+xf;
   h+=`<h2>Resumo por pessoa</h2><table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr><th style="text-align:start">Pessoa</th><th style="text-align:end">Pagou</th><th style="text-align:end">Consumiu</th></tr></thead><tbody>${cur.people.map(p=>`<tr style="border-top:1px solid var(--line)"><td style="padding:8px 0">${esc(p.name)}</td><td style="text-align:end">${M(paid[p.id])}</td><td style="text-align:end">${M(cons[p.id])}</td></tr>`).join('')}</tbody></table>
-  <div class="acts"><button data-a="copy">Copiar resumo para o WhatsApp</button></div>`;
+  <div class="acts">${closed?'<button class="link" data-a="reopen">Reabrir viagem</button>':'<span></span>'}<button data-a="sharesum">Compartilhar resumo</button></div>`;
  }else{
   h+=`<h2>Convidar a turma</h2><p class="hint">Quem tiver este link vê e registra despesas nesta viagem, sem precisar criar conta.</p><div class="share"><button class="pri" data-a="share">Compartilhar link</button><button data-a="copylink">Copiar link</button></div>`;
   h+='<h2>Participantes</h2>'+cur.people.map(p=>`<div class="person"><input value="${esc(p.name)}" data-pid="${esc(p.id)}" aria-label="Nome"><button class="link" data-rm="${esc(p.id)}">Remover</button></div>`).join('')+
@@ -210,7 +221,7 @@ function renderTrip(){
  }
  h+=`<p class="sync">Atualiza sozinho a cada poucos segundos${lastSync?' · última: '+new Date(lastSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):''}</p>`;
  const mn=$('#mn');const fa=document.activeElement;if(tab==='pessoas'&&fa&&mn.contains(fa)&&fa.tagName==='INPUT')return;
- mn.innerHTML=h+(tab!=='pessoas'&&cur.people.length?'<button class="pri fab" data-a="newexp">+ Despesa</button>':'')+(tab!=='pessoas'&&!cur.people.length?'<p class="empty">Adicione os participantes na aba Pessoas.</p>':'');
+ mn.innerHTML=h+(tab!=='pessoas'&&!closed&&cur.people.length?'<button class="pri fab" data-a="newexp">+ Despesa</button>':'')+(tab!=='pessoas'&&!cur.people.length?'<p class="empty">Adicione os participantes na aba Pessoas.</p>':'');
 }
 
 /* ---------- formulários ---------- */
@@ -259,9 +270,17 @@ async function saveExp(btn){
  const ok=await act(()=>rpc('save_expense',{p_trip:cur.id,p_id:ed.id||uuid(),p_data:doc}));
  if(ok)close();else if(btn){btn.disabled=false;btn.textContent='Salvar'}
 }
-async function shareLink(){const url=linkFor(cur.id);const text=`Bora registrar os gastos da viagem "${cur.name}" no ${APP}: ${url}`;
- if(navigator.share){try{await navigator.share({title:cur.name,text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
- copy(url,'Link copiado. Cole no grupo da viagem.')}
+/* No computador, o compartilhamento nativo do sistema abre uma janela que pode travar o navegador.
+   Por isso ele só é oferecido em celulares, e sempre por um botão próprio. */
+const mobileShare=!!navigator.share&&/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+let shareTxt='';
+function shareSheet(title,hint,txt){shareTxt=txt;
+ sheet(`<h3>${esc(title)}</h3><p class="hint">${esc(hint)}</p><textarea readonly rows="6">${esc(txt)}</textarea>
+ <div class="shbtns"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Enviar no WhatsApp</a><button data-a="copyshare">Copiar</button>${mobileShare?'<button data-a="nativeshare">Outros apps</button>':''}</div>
+ <div class="acts"><span></span><button class="link" data-a="close">Fechar</button></div>`)}
+function shareLink(){shareSheet('Convidar a turma','Mande este link no grupo. Quem abrir já pode registrar despesas, sem criar conta.',`Bora registrar os gastos da viagem "${cur.name}" no ${APP}: ${linkFor(cur.id)}`)}
+function summaryText(){const{b,paid,cons}=balances();const tot=exps.filter(x=>x.kind!=='pay').reduce((a,x)=>a+x.amt,0);const st=settle(b);
+ return `*${cur.name}*${cur.closed_at?' (viagem encerrada)':''}\nTotal gasto: ${M(tot)}\n\n*Por pessoa (pagou / consumiu)*\n${cur.people.map(p=>`${p.name}: ${M(paid[p.id])} / ${M(cons[p.id])}`).join('\n')}\n\n*Quem paga quem*\n${st.length?st.map(s=>`${pname(s.from)} paga ${M(s.amt)} para ${pname(s.to)}`).join('\n'):'Ninguém deve nada.'}\n\n${linkFor(cur.id)}`}
 async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg)}catch{sheet(`<h3>Copiar</h3><p class="hint">Selecione e copie o texto abaixo.</p><textarea readonly>${esc(txt)}</textarea><div class="acts"><span></span><button data-a="close">Fechar</button></div>`)}}
 
 /* ---------- eventos ---------- */
@@ -271,7 +290,7 @@ document.addEventListener('click',async e=>{
  if(t.dataset.open){go(t.dataset.open);return}
  if(t.dataset.tab){tab=t.dataset.tab;renderTrip();return}
  if(t.dataset.mode){const{p}=readParts();ed.mode=t.dataset.mode;const amt=parseMoney($('#xa').value);ed.parts={};const ids=Object.keys(p).filter(k=>p[k]>0);const s=!isNaN(amt)?split(amt,Object.fromEntries(ids.map(k=>[k,1]))):{};for(const k of ids)ed.parts[k]=ed.mode==='val'?(s[k]||0):1;for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b===t);drawParts();return}
- if(t.dataset.edit){const x=exps.find(x=>x.id===t.dataset.edit);if(x)expForm(x);return}
+ if(t.dataset.edit){const x=exps.find(x=>x.id===t.dataset.edit);if(x&&cur.closed_at&&x.kind!=='pay'){toast('Viagem encerrada. Reabra no Resumo final para editar.');return}if(x)expForm(x);return}
  if(t.dataset.pay){const[f,to,a]=t.dataset.pay.split('|');t.disabled=true;if(await act(()=>rpc('save_expense',{p_trip:cur.id,p_id:uuid(),p_data:{kind:'pay',payer:f,to,amt:Number(a),date:today(),at:Date.now()}})))toast('Pagamento registrado.');return}
  if(t.dataset.rm){const id=t.dataset.rm;if(exps.some(x=>x.payer===id||x.to===id||(x.parts&&x.parts[id]))){toast('Essa pessoa já aparece em despesas. Edite ou apague essas despesas antes.');return}
   await act(()=>rpc('remove_person',{p_trip:cur.id,p_pid:id}));return}
@@ -282,13 +301,16 @@ document.addEventListener('click',async e=>{
  else if(a==='newexp')expForm(null);
  else if(a==='retry'){cur._err=false;renderTrip();loadTrip(cur.id)}
  else if(a==='share')shareLink();
+ else if(a==='sharesum')shareSheet(cur.closed_at?'Acerto final':'Resumo da viagem','Confira e mande para a turma.',summaryText());
+ else if(a==='copyshare')copy(shareTxt,'Copiado. Agora é só colar no grupo.');
+ else if(a==='nativeshare'){try{await navigator.share({text:shareTxt})}catch{}}
+ else if(a==='endtrip')sheet(`<h3>Encerrar viagem</h3><p>O ${esc(APP)} vai fechar as contas e mostrar quem paga quem. Depois de encerrar, ninguém consegue lançar novas despesas, mas ainda dá para marcar os pagamentos. Se precisar, você pode reabrir depois.</p><div class="acts"><span></span><div class="r"><button data-a="close">Cancelar</button><button class="pri" data-a="endconfirm">Encerrar e ver acerto</button></div></div>`);
+ else if(a==='endconfirm'){t.disabled=true;if(await act(()=>rpc('set_trip_closed',{p_id:cur.id,p_closed:true}))){close();tab='acerto';renderTrip();scrollTo(0,0)}else t.disabled=false}
+ else if(a==='reopen'){if(t.dataset.sure){if(await act(()=>rpc('set_trip_closed',{p_id:cur.id,p_closed:false}))){tab='desp';renderTrip()}}else{t.dataset.sure=1;t.textContent='Toque de novo para reabrir'}}
  else if(a==='copylink')copy(linkFor(cur.id),'Link copiado. Cole no grupo da viagem.');
  else if(a==='forget'){forget(cur.id);go(null)}
  else if(a==='delexp'){if(t.dataset.sure){if(await act(()=>rpc('delete_expense',{p_trip:cur.id,p_id:ed.id})))close()}else{t.dataset.sure=1;t.textContent='Toque de novo para apagar'}}
  else if(a==='deltrip'){if(t.dataset.sure){const id=cur.id;busy++;try{await rpc('delete_trip',{p_id:id});forget(id);busy--;go(null)}catch(er){busy--;fail(er)}}else{t.dataset.sure=1;t.textContent='Tem certeza? Toque de novo para apagar tudo'}}
- else if(a==='copy'){const{b,paid,cons}=balances();const tot=exps.filter(x=>x.kind!=='pay').reduce((a,x)=>a+x.amt,0);const st=settle(b);
-  const txt=`*${cur.name}*\nTotal gasto: ${M(tot)}\n\n*Por pessoa (pagou / consumiu)*\n${cur.people.map(p=>`${p.name}: ${M(paid[p.id])} / ${M(cons[p.id])}`).join('\n')}\n\n*Acerto*\n${st.length?st.map(s=>`${pname(s.from)} paga ${M(s.amt)} para ${pname(s.to)}`).join('\n'):'Ninguém deve nada.'}\n\n${linkFor(cur.id)}`;
-  copy(txt,'Resumo copiado.')}
 });
 document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#fexp'))return;if(t.dataset.chk&&ed.mode!=='eq'){const i=document.querySelector(`[data-w="${CSS.escape(t.dataset.chk)}"]`);if(i){if(t.checked&&!i.value)i.value=ed.mode==='cot'?'1':'';if(!t.checked)i.value=''}}else if(t.dataset.w){const c=document.querySelector(`[data-chk="${CSS.escape(t.dataset.w)}"]`);if(c)c.checked=!!t.value.trim()&&t.value.trim()!=='0'}preview()});
 document.addEventListener('change',async e=>{const t=e.target;if(!cur||cur._loading)return;
