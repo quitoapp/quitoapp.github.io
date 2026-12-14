@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Conta de Bordo</title>
+<meta name="description" content="Divida as despesas da viagem entre amigos e família: registre quem pagou cada gasto e veja quem deve pagar quanto para quem.">
+<meta name="theme-color" content="#bfe3ee">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Conta de Bordo">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--sea:light-dark(#bfe3ee,#11313e);--land:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e6efe9);--soft:light-dark(#4d5f68,#9fb4bb);--brown:light-dark(#a8551b,#e39a62);--mag:light-dark(#d6127e,#ff5fae);--card:light-dark(#ffffff,#132a35);--line:light-dark(#ddd9c6,#24414e);--good:light-dark(#1d6b4a,#6fd3a4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--land);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1.5px solid var(--ink);background:transparent;padding:8px 16px;font-weight:600}
+button.pri{background:var(--mag);border-color:var(--mag);color:#fff}
+button.link{border:0;min-height:36px;padding:4px 8px;text-decoration:underline;color:var(--soft)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+input,select{font-size:16px;min-height:44px;width:100%;border:1.5px solid var(--line);border-radius:10px;background:var(--card);padding:8px 12px}
+label{display:block;font-weight:600;font-size:14px;margin:12px 0 4px}
+header{background:var(--sea);position:relative;overflow:hidden}
+header .in{max-width:760px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 16px 22px;position:relative}
+header svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+h1{font-size:clamp(32px,7vw,46px);line-height:1.05;font-weight:800;margin:0}
+h2{font-size:22px;margin:24px 0 8px;font-weight:800}
+.sub{color:var(--soft);margin:4px 0 0}
+main{max-width:760px;margin:0 auto;padding:8px 16px 120px}
+.back{border:0;padding:4px 0;min-height:36px;color:var(--ink);font-weight:600}
+.trips{display:grid;gap:12px;margin-top:16px}
+.trip{display:block;text-align:start;width:100%;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px;font-weight:400}
+.trip b{font-size:20px;display:block}
+.trip span{color:var(--soft);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.stat{background:color-mix(in srgb,var(--land) 70%,transparent);border-radius:10px;padding:8px 10px}
+.stat small{display:block;color:var(--soft);font-size:13px}
+.stat strong{font-size:clamp(16px,4.4vw,22px);font-weight:800}
+.tabs{display:flex;gap:6px;margin:16px 0 4px;border-bottom:1.5px solid var(--line)}
+.tabs button{border:0;border-radius:0;border-bottom:3px solid transparent;padding:8px 12px;color:var(--soft)}
+.tabs button[aria-selected=true]{border-bottom-color:var(--mag);color:var(--ink)}
+.row{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.row .ic{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--sea);color:var(--ink);font-weight:800;font-size:14px}
+.row .tx{flex:1}
+.row .tx b{display:block;font-weight:600}
+.row .tx span{font-size:13px;color:var(--soft)}
+.row .am{font-weight:800;text-align:end;white-space:nowrap}
+.row.pay .ic{background:var(--mag);color:#fff}
+.row button.rowb{all:unset;display:flex;gap:12px;align-items:center;flex:1;cursor:pointer;min-height:44px}
+.day{font-size:13px;font-weight:600;color:var(--brown);margin-top:16px}
+.fab{position:fixed;right:max(16px,calc(50vw - 364px));bottom:20px;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.25);border-radius:999px;padding:12px 22px}
+.bal{display:grid;grid-template-columns:7em minmax(0,1fr) 7.5em;gap:8px;align-items:center;padding:6px 0}
+.bal .bar{height:22px;position:relative}
+.bal .bar i{position:absolute;top:0;height:100%;border-radius:4px}
+.bal .bar::before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;border-left:1.5px dashed var(--line)}
+.bal .v{text-align:end;font-weight:800;white-space:nowrap}
+.pos{color:var(--good)}.neg{color:var(--mag)}
+.xfer{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.xfer .t{flex:1 1 220px}
+.xfer .t strong{font-size:20px;font-weight:800;display:block}
+.empty{padding:28px 0;color:var(--soft);text-align:center}
+.ov{position:fixed;inset:0;background:rgba(10,20,26,.55);z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--land);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:20px 16px calc(20px + env(safe-area-inset-bottom))}
+@media(min-width:600px){.ov{align-items:center}.sheet{border-radius:18px}}
+.sheet h3{margin:0 0 4px;font-size:22px;font-weight:800}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 12px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:0;padding:6px 8px;border-color:var(--line);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--land);border-color:var(--ink)}
+.part{display:grid;grid-template-columns:auto minmax(0,1fr) 7em;gap:10px;align-items:center;padding:4px 0}
+.part input[type=checkbox]{width:24px;height:24px;min-height:0}
+.part input.w{text-align:end}
+.part .sh{text-align:end;font-size:14px;color:var(--soft)}
+.acts{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:20px}
+.acts .r{display:flex;gap:10px;margin-inline-start:auto}
+.hint{font-size:14px;color:var(--soft);margin:6px 0 0}
+.err{color:var(--mag);font-weight:600;font-size:14px;min-height:1.2em;margin-top:8px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:84px;background:var(--ink);color:var(--land);padding:10px 16px;border-radius:10px;z-index:20;max-width:90vw;font-weight:600}
+.person{display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.person input{flex:1}
+.addp{display:flex;gap:8px;margin-top:12px}
+.addp input{flex:1}
+.note{background:var(--card);border:1.5px dashed var(--brown);border-radius:12px;padding:12px 14px;font-size:14px;margin-top:16px}
+textarea{width:100%;min-height:160px;font:14px/1.4 Overpass,sans-serif;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);padding:10px}
+@media(prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.6}}}
+.join{display:flex;gap:8px;margin-top:8px}.join input{flex:1}
+.share{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.sync{font-size:13px;color:var(--soft);text-align:center;margin-top:24px}
+</style>
+</head>
+<body>
+<header><svg aria-hidden="true" viewBox="0 0 400 120" preserveAspectRatio="none"><path d="M-10 95 C60 60 90 110 160 80 S260 20 330 50 410 30 420 20" fill="none" stroke="var(--mag)" stroke-width="2.2" stroke-dasharray="6 6" vector-effect="non-scaling-stroke" opacity=".45"/><path d="M-10 30 C50 10 110 40 170 22 S300 0 420 12" fill="none" stroke="var(--brown)" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".35"/><path d="M-10 48 C50 28 110 58 170 40 S300 18 420 30" fill="none" stroke="var(--brown)" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".25"/></svg><div class="in" id="hd"><h1>Conta de Bordo</h1></div></header>
+<main id="mn"><p class="empty">Carregando…</p></main>
+<div id="ovl"></div>
+<script src="config.js"></script>
+<script>
+{
+const CFG=window.APP_CONFIG||{};
+const APP=CFG.name||'Conta de Bordo';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
+const pid=()=>Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4);
+const isId=s=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s||'');
+const CATS=[['hosp','Hospedagem','H'],['trans','Transporte','T'],['comida','Alimentação','A'],['passeio','Passeios','P'],['compras','Compras','C'],['mercado','Mercado','M'],['outros','Outros','O']];
+const CUR=['BRL','USD','EUR','ARS','CLP','UYU','GBP','MXN','COP','PEN','JPY'];
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDate=s=>{if(!s)return'';const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString('pt-BR',{weekday:'short',day:'numeric',month:'short'})};
+const parseMoney=s=>{s=String(s||'').replace(/[^\d,.-]/g,'');if(s.includes(','))s=s.replace(/\./g,'').replace(',','.');const n=parseFloat(s);return isFinite(n)?Math.round(n*100):NaN};
+const money=(c,code)=>{try{return new Intl.NumberFormat('pt-BR',{style:'currency',currency:code||'BRL'}).format((c||0)/100)}catch{return((c||0)/100).toFixed(2)}};
+
+/* ---------- dados (Supabase) ---------- */
+const configured=CFG.supabaseUrl&&/^https?:\/\//.test(CFG.supabaseUrl)&&CFG.supabaseKey&&!/COLE_AQUI/.test(CFG.supabaseKey);
+async function rpc(fn,args){
+ const h={'Content-Type':'application/json',apikey:CFG.supabaseKey};
+ if(CFG.supabaseKey.startsWith('eyJ'))h.Authorization='Bearer '+CFG.supabaseKey;
+ const r=await fetch(CFG.supabaseUrl.replace(/\/$/,'')+'/rest/v1/rpc/'+fn,{method:'POST',headers:h,body:JSON.stringify(args||{})});
+ if(!r.ok){let m='';try{m=(await r.json()).message}catch{}throw new Error(m||('Erro '+r.status))}
+ const t=await r.text();return t?JSON.parse(t):null;
+}
+const LS='cdb_trips';
+const myIds=()=>{try{return JSON.parse(localStorage.getItem(LS)||'[]').filter(isId)}catch{return[]}};
+const remember=id=>{try{const a=myIds().filter(x=>x!==id);a.unshift(id);localStorage.setItem(LS,JSON.stringify(a.slice(0,100)))}catch{}};
+const forget=id=>{try{localStorage.setItem(LS,JSON.stringify(myIds().filter(x=>x!==id)))}catch{}};
+
+let nextTab=null,trips=null,cur=null,exps=[],tab='desp',poll=null,busy=0,lastSync=0;
+const M=c=>money(c,cur&&cur.cur);
+function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),3500)}
+function fail(e){console.error(e);toast(navigator.onLine===false?'Sem internet. Tente de novo quando conectar.':'Não foi possível salvar: '+(e&&e.message||'erro desconhecido'))}
+const pname=id=>{const p=cur&&cur.people.find(x=>x.id===id);return p?p.name:'(removido)'};
+
+async function loadHome(){try{trips=await rpc('list_trips',{p_ids:myIds()})||[]}catch(e){trips=trips||[];fail(e)}if(!cur)renderHome()}
+async function loadTrip(id,quiet){
+ if(busy&&quiet)return;
+ try{const t=await rpc('get_trip',{p_id:id});if(!cur||cur.id!==id)return;
+  if(!t){cur={id,_missing:true,people:[]};exps=[];renderTrip();return}
+  if(quiet&&cur.updated_at===t.updated_at&&!cur._loading)return;
+  exps=t.expenses||[];delete t.expenses;cur=t;remember(id);lastSync=Date.now();renderTrip()}
+ catch(e){if(!quiet)fail(e);if(cur&&cur._loading){cur._err=true;renderTrip()}}
+}
+async function act(fn){busy++;try{await fn();return true}catch(e){fail(e);return false}finally{busy--;if(cur&&!cur._missing)await loadTrip(cur.id)}}
+
+/* ---------- cálculos ---------- */
+function split(amt,weights){const ids=Object.keys(weights).filter(k=>weights[k]>0);const W=ids.reduce((a,k)=>a+weights[k],0);const out={};if(!W)return out;let used=0;const fr=ids.map(k=>{const raw=amt*weights[k]/W;const f=Math.floor(raw);out[k]=f;used+=f;return[k,raw-f]});fr.sort((a,b)=>b[1]-a[1]);for(let i=0;used<amt&&i<fr.length;i++,used++)out[fr[i][0]]++;return out}
+function shares(x){if(x.kind==='pay')return{[x.to]:x.amt};if(x.mode==='val')return{...x.parts};const w={};for(const k in x.parts)w[k]=x.mode==='eq'?(x.parts[k]?1:0):Number(x.parts[k])||0;return split(x.amt,w)}
+function balances(){const b={},paid={},cons={};for(const p of cur.people){b[p.id]=0;paid[p.id]=0;cons[p.id]=0}for(const x of exps){b[x.payer]=(b[x.payer]||0)+x.amt;const s=shares(x);for(const k in s)b[k]=(b[k]||0)-s[k];if(x.kind!=='pay'){paid[x.payer]=(paid[x.payer]||0)+x.amt;for(const k in s)cons[k]=(cons[k]||0)+s[k]}}return{b,paid,cons}}
+function settle(b){const d=[],c=[];for(const k in b){if(b[k]<0)d.push([k,-b[k]]);else if(b[k]>0)c.push([k,b[k]])}d.sort((a,b)=>b[1]-a[1]);c.sort((a,b)=>b[1]-a[1]);const out=[];let i=0,j=0;while(i<d.length&&j<c.length){const v=Math.min(d[i][1],c[j][1]);if(v>0)out.push({from:d[i][0],to:c[j][0],amt:v});d[i][1]-=v;c[j][1]-=v;if(!d[i][1])i++;if(!c[j][1])j++}return out}
+
+/* ---------- navegação ---------- */
+const linkFor=id=>location.origin+location.pathname+'#'+id;
+function route(){
+ const h=decodeURIComponent(location.hash.slice(1));
+ clearInterval(poll);poll=null;
+ if(isId(h)){if(!cur||cur.id!==h){cur={id:h,people:[],_loading:true};exps=[];tab=nextTab||'desp'}nextTab=null;renderTrip();loadTrip(h);
+  poll=setInterval(()=>{if(document.visibilityState==='visible'&&cur&&!$('#ovl').innerHTML)loadTrip(cur.id,true)},8000)}
+ else{cur=null;exps=[];renderHome();loadHome()}
+ scrollTo(0,0);
+}
+const go=id=>{if(id)location.hash=id;else{history.pushState(null,'',location.pathname+location.search);route()}};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cur&&!cur._missing)loadTrip(cur.id,true)});
+
+/* ---------- telas ---------- */
+function renderHome(){
+ document.title=APP;
+ $('#hd').innerHTML=`<h1>${esc(APP)}</h1><p class="sub">Contas de viagem divididas do jeito certo, entre amigos ou família.</p>`;
+ if(!configured){$('#mn').innerHTML='<div class="note"><b>Falta configurar o banco de dados.</b> Abra o arquivo config.js e cole o Project URL e a chave publishable do seu projeto Supabase.</div>';return}
+ const list=trips||[];
+ $('#mn').innerHTML=`<div class="acts" style="margin-top:16px"><h2 style="margin:0">Suas viagens</h2><button class="pri" data-a="newtrip">+ Nova viagem</button></div>
+ ${trips===null?'<p class="empty">Carregando viagens…</p>':list.length?'<div class="trips">'+list.map(t=>`<button class="trip" data-open="${esc(t.id)}"><b>${esc(t.name)}</b><span>${Number(t.n)||0} pessoas · ${esc(t.cur)}${t.start?' · '+esc(fmtDate(t.start)):''}</span></button>`).join('')+'</div>':'<p class="empty">Nenhuma viagem neste aparelho ainda. Crie uma nova ou abra o link que alguém te mandou.</p>'}
+ <h2>Recebeu um convite?</h2><form class="join" id="fjoin"><input id="jl" placeholder="Cole aqui o link da viagem" aria-label="Link da viagem"><button>Abrir</button></form>
+ <div class="note"><b>Como instalar no celular:</b> no iPhone, abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". No Android, abra no Chrome, toque no menu ⋮ e depois em "Adicionar à tela inicial" ou "Instalar app".</div>`;
+}
+function renderTrip(){
+ if(!cur)return;
+ const back='<button class="back" data-a="home">← Viagens</button>';
+ if(cur._missing){$('#hd').innerHTML=back+'<h1>Viagem não encontrada</h1>';$('#mn').innerHTML='<p class="empty">O link pode estar errado ou a viagem foi apagada.</p><div class="acts"><span></span><button data-a="forget">Tirar da minha lista</button></div>';return}
+ if(cur._loading){$('#hd').innerHTML=back+'<h1>Carregando…</h1>';$('#mn').innerHTML=cur._err?'<p class="empty">Não foi possível carregar. Verifique a internet.</p><div class="acts"><span></span><button data-a="retry">Tentar de novo</button></div>':'<p class="empty">Carregando viagem…</p>';return}
+ document.title=cur.name+' · '+APP;
+ const {b,paid,cons}=balances();const tot=exps.filter(x=>x.kind!=='pay').reduce((a,x)=>a+x.amt,0);const n=cur.people.length||1;
+ $('#hd').innerHTML=`${back}<h1>${esc(cur.name)}</h1><p class="sub">${cur.people.map(p=>esc(p.name)).join(', ')||'Sem participantes'}</p>
+ <div class="stats"><div class="stat"><small>Total gasto</small><strong>${M(tot)}</strong></div><div class="stat"><small>Média por pessoa</small><strong>${M(Math.round(tot/n))}</strong></div><div class="stat"><small>Despesas</small><strong>${exps.filter(x=>x.kind!=='pay').length}</strong></div></div>`;
+ const tabs=[['desp','Despesas'],['acerto','Acerto'],['pessoas','Pessoas']];
+ let h=`<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}">${l}</button>`).join('')}</div>`;
+ if(tab==='desp'){
+  if(!exps.length)h+='<p class="empty">Nenhuma despesa ainda. Toque em "+ Despesa" para registrar quem pagou o quê.</p>';
+  else{const s=exps.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));let last='';for(const x of s){if(x.date!==last){h+=`<div class="day">${esc(fmtDate(x.date))}</div>`;last=x.date}
+   if(x.kind==='pay')h+=`<div class="row pay"><button class="rowb" data-edit="${esc(x.id)}"><span class="ic">→</span><span class="tx"><b>${esc(pname(x.payer))} pagou ${esc(pname(x.to))}</b><span>Acerto de contas</span></span><span class="am">${M(x.amt)}</span></button></div>`;
+   else{const c=CATS.find(c=>c[0]===x.cat)||CATS[6];const sh=shares(x);const k=Object.keys(sh).filter(k=>sh[k]>0).length;h+=`<div class="row"><button class="rowb" data-edit="${esc(x.id)}"><span class="ic" title="${c[1]}">${c[2]}</span><span class="tx"><b>${esc(x.desc)}</b><span>${esc(pname(x.payer))} pagou · ${k===cur.people.length?'todos':k+(k===1?' pessoa':' pessoas')}${x.mode==='eq'?'':x.mode==='val'?' · valores':' · cotas'}</span></span><span class="am">${M(x.amt)}</span></button></div>`}}}
+ }else if(tab==='acerto'){
+  const max=Math.max(1,...Object.values(b).map(Math.abs));
+  h+='<h2>Saldos</h2><p class="hint">Positivo: tem a receber. Negativo: tem a pagar.</p>';
+  h+=cur.people.map(p=>{const v=b[p.id]||0;const w=Math.abs(v)/max*50;return`<div class="bal"><span>${esc(p.name)}</span><div class="bar"><i style="${v>=0?'left:50%':'right:50%'};width:${w}%;background:${v>=0?'var(--good)':'var(--mag)'}"></i></div><span class="v ${v>0?'pos':v<0?'neg':''}">${v>0?'+':''}${M(v)}</span></div>`}).join('');
+  const st=settle(b);
+  h+='<h2>Quem paga quem</h2>';
+  h+=st.length?st.map(s=>`<div class="xfer"><div class="t">${esc(pname(s.from))} paga para ${esc(pname(s.to))}<strong>${M(s.amt)}</strong></div><button data-pay="${esc(s.from)}|${esc(s.to)}|${s.amt}">Marcar como pago</button></div>`).join(''):'<p class="empty">Tudo certo, ninguém deve nada.</p>';
+  h+=`<h2>Resumo por pessoa</h2><table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr><th style="text-align:start">Pessoa</th><th style="text-align:end">Pagou</th><th style="text-align:end">Consumiu</th></tr></thead><tbody>${cur.people.map(p=>`<tr style="border-top:1px solid var(--line)"><td style="padding:8px 0">${esc(p.name)}</td><td style="text-align:end">${M(paid[p.id])}</td><td style="text-align:end">${M(cons[p.id])}</td></tr>`).join('')}</tbody></table>
+  <div class="acts"><button data-a="copy">Copiar resumo para o WhatsApp</button></div>`;
+ }else{
+  h+=`<h2>Convidar a turma</h2><p class="hint">Quem tiver este link vê e registra despesas nesta viagem, sem precisar criar conta.</p><div class="share"><button class="pri" data-a="share">Compartilhar link</button><button data-a="copylink">Copiar link</button></div>`;
+  h+='<h2>Participantes</h2>'+cur.people.map(p=>`<div class="person"><input value="${esc(p.name)}" data-pid="${esc(p.id)}" aria-label="Nome"><button class="link" data-rm="${esc(p.id)}">Remover</button></div>`).join('')+
+  `<form class="addp" id="addp"><input id="np" placeholder="Nome da pessoa" aria-label="Nova pessoa"><button class="pri">Adicionar</button></form>
+  <h2>Viagem</h2><div class="grid2"><div><label for="tn">Nome</label><input id="tn" value="${esc(cur.name)}"></div><div><label for="tc">Moeda</label><select id="tc">${CUR.map(c=>`<option ${c===cur.cur?'selected':''}>${c}</option>`).join('')}</select></div></div>
+  <div class="acts"><button class="link" data-a="forget">Tirar da minha lista</button><button class="link" data-a="deltrip">Apagar esta viagem para todos</button></div>`;
+ }
+ h+=`<p class="sync">Atualiza sozinho a cada poucos segundos${lastSync?' · última: '+new Date(lastSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):''}</p>`;
+ const mn=$('#mn');const fa=document.activeElement;if(tab==='pessoas'&&fa&&mn.contains(fa)&&fa.tagName==='INPUT')return;
+ mn.innerHTML=h+(tab!=='pessoas'&&cur.people.length?'<button class="pri fab" data-a="newexp">+ Despesa</button>':'')+(tab!=='pessoas'&&!cur.people.length?'<p class="empty">Adicione os participantes na aba Pessoas.</p>':'');
+}
+
+/* ---------- formulários ---------- */
+function sheet(html){$('#ovl').innerHTML=`<div class="ov" data-a="closeov"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;const f=$('#ovl input:not([type=checkbox])');if(f&&matchMedia('(hover:hover)').matches)f.focus()}
+const close=()=>{$('#ovl').innerHTML=''};
+
+function tripForm(){sheet(`<h3>Nova viagem</h3><form id="ftrip"><label for="fn">Nome da viagem</label><input id="fn" placeholder="Ex.: Chapada Diamantina 2027" required>
+ <label for="fp">Quem vai? (separe por vírgula)</label><input id="fp" placeholder="Ana, Bruno, Carla">
+ <div class="grid2"><div><label for="fc">Moeda</label><select id="fc">${CUR.map(c=>`<option>${c}</option>`).join('')}</select></div><div><label for="fd">Início</label><input id="fd" type="date" value="${today()}"></div></div>
+ <p class="err" id="ferr"></p><div class="acts"><span></span><div class="r"><button type="button" data-a="close">Cancelar</button><button class="pri">Criar</button></div></div></form>`)}
+
+let ed=null;
+function expForm(x){
+ const people=cur.people;
+ ed=x?{...x,parts:{...x.parts}}:{kind:'exp',desc:'',amt:0,payer:people[0]&&people[0].id,mode:'eq',parts:Object.fromEntries(people.map(p=>[p.id,1])),date:today(),cat:'comida'};
+ if(ed.kind==='pay'){sheet(`<h3>Pagamento</h3><form id="fexp"><p>${esc(pname(ed.payer))} pagou ${esc(pname(ed.to))}</p><label for="xa">Valor</label><input id="xa" inputmode="decimal" value="${(ed.amt/100).toFixed(2).replace('.',',')}"><label for="xd">Data</label><input id="xd" type="date" value="${esc(ed.date)}"><p class="err" id="ferr"></p><div class="acts"><button type="button" class="link" data-a="delexp">Apagar</button><div class="r"><button type="button" data-a="close">Cancelar</button><button class="pri">Salvar</button></div></div></form>`);return}
+ sheet(`<h3>${x?'Editar despesa':'Nova despesa'}</h3><form id="fexp">
+ <label for="xs">Descrição</label><input id="xs" value="${esc(ed.desc)}" placeholder="Ex.: Jantar no centro" required>
+ <div class="grid2"><div><label for="xa">Valor (${esc(cur.cur)})</label><input id="xa" inputmode="decimal" placeholder="0,00" value="${ed.amt?(ed.amt/100).toFixed(2).replace('.',','):''}"></div><div><label for="xd">Data</label><input id="xd" type="date" value="${esc(ed.date)}"></div></div>
+ <div class="grid2"><div><label for="xp">Quem pagou</label><select id="xp">${people.map(p=>`<option value="${esc(p.id)}" ${p.id===ed.payer?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div><div><label for="xc">Categoria</label><select id="xc">${CATS.map(c=>`<option value="${c[0]}" ${c[0]===ed.cat?'selected':''}>${c[1]}</option>`).join('')}</select></div></div>
+ <label>Como dividir</label><div class="seg">${[['eq','Igual'],['cot','Por cotas'],['val','Valores exatos']].map(([k,l])=>`<button type="button" data-mode="${k}" aria-pressed="${ed.mode===k}">${l}</button>`).join('')}</div>
+ <p class="hint" id="mh"></p><div id="parts"></div>
+ <p class="err" id="ferr"></p><div class="acts">${x?'<button type="button" class="link" data-a="delexp">Apagar</button>':'<span></span>'}<div class="r"><button type="button" data-a="close">Cancelar</button><button class="pri">Salvar</button></div></div></form>`);
+ drawParts();
+}
+function drawParts(){
+ const hints={eq:'Marque quem participou. O valor é dividido igualmente.',cot:'Cotas servem para pesos diferentes. Ex.: um casal vale 2, uma criança 0,5.',val:'Digite quanto cada um consumiu. A soma precisa bater com o total.'};
+ $('#mh').textContent=hints[ed.mode];
+ $('#parts').innerHTML=cur.people.map(p=>{const v=ed.parts[p.id];const on=v!==undefined&&v!==0&&v!==false;return`<div class="part"><input type="checkbox" data-chk="${esc(p.id)}" ${on?'checked':''} aria-label="${esc(p.name)} participou"><span>${esc(p.name)}</span>${ed.mode==='eq'?`<span class="sh" data-sh="${esc(p.id)}"></span>`:`<input class="w" inputmode="decimal" data-w="${esc(p.id)}" value="${on?esc(ed.mode==='val'?(v/100).toFixed(2).replace('.',','):String(v).replace('.',',')):''}" aria-label="${ed.mode==='val'?'Valor':'Cotas'} de ${esc(p.name)}" placeholder="0">`}</div>`}).join('')+(ed.mode!=='eq'?'<p class="hint" id="psum"></p>':'');
+ preview();
+}
+function readParts(){const amt=parseMoney($('#xa').value);const p={};for(const c of document.querySelectorAll('[data-chk]')){const id=c.dataset.chk;if(!c.checked)continue;if(ed.mode==='eq')p[id]=1;else{const i=document.querySelector(`[data-w="${CSS.escape(id)}"]`);const raw=i.value;if(ed.mode==='val')p[id]=parseMoney(raw)||0;else p[id]=parseFloat(String(raw).replace(',','.'))||0}}return{amt,p}}
+function preview(){if(!$('#parts'))return;const{amt,p}=readParts();if(ed.mode==='eq'){const s=isNaN(amt)?{}:split(amt,p);for(const e of document.querySelectorAll('[data-sh]'))e.textContent=s[e.dataset.sh]!==undefined?M(s[e.dataset.sh]):'—'}else if(ed.mode==='val'){const sum=Object.values(p).reduce((a,b)=>a+b,0);$('#psum').textContent=`Soma: ${M(sum)} de ${M(amt||0)}${!isNaN(amt)&&sum!==amt?' · faltam '+M(amt-sum):''}`}else{const s=isNaN(amt)?{}:split(amt,p);$('#psum').textContent=Object.keys(s).map(k=>pname(k)+': '+M(s[k])).join(' · ')}}
+
+async function saveExp(btn){
+ const err=$('#ferr');const amt=parseMoney($('#xa').value);const date=$('#xd').value||today();
+ if(!(amt>0)){err.textContent='Informe um valor maior que zero.';return}
+ let doc;
+ if(ed.kind==='pay')doc={kind:'pay',payer:ed.payer,to:ed.to,amt,date,at:ed.at||Date.now()};
+ else{const desc=$('#xs').value.trim();if(!desc){err.textContent='Escreva uma descrição.';return}
+  const{p}=readParts();const ids=Object.keys(p).filter(k=>p[k]>0);if(!ids.length){err.textContent='Marque pelo menos uma pessoa na divisão.';return}
+  if(ed.mode==='val'){const s=ids.reduce((a,k)=>a+p[k],0);if(s!==amt){err.textContent=`A soma dos valores (${M(s)}) não bate com o total (${M(amt)}).`;return}}
+  const parts={};for(const k of ids)parts[k]=p[k];
+  doc={kind:'exp',desc:desc.slice(0,120),amt,date,payer:$('#xp').value,cat:$('#xc').value,mode:ed.mode,parts,at:ed.at||Date.now()}}
+ if(btn){btn.disabled=true;btn.textContent='Salvando…'}
+ const ok=await act(()=>rpc('save_expense',{p_trip:cur.id,p_id:ed.id||uuid(),p_data:doc}));
+ if(ok)close();else if(btn){btn.disabled=false;btn.textContent='Salvar'}
+}
+async function shareLink(){const url=linkFor(cur.id);const text=`Bora registrar os gastos da viagem "${cur.name}" no ${APP}: ${url}`;
+ if(navigator.share){try{await navigator.share({title:cur.name,text,url});return}catch(e){if(e&&e.name==='AbortError')return}}
+ copy(url,'Link copiado. Cole no grupo da viagem.')}
+async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg)}catch{sheet(`<h3>Copiar</h3><p class="hint">Selecione e copie o texto abaixo.</p><textarea readonly>${esc(txt)}</textarea><div class="acts"><span></span><button data-a="close">Fechar</button></div>`)}}
+
+/* ---------- eventos ---------- */
+document.addEventListener('click',async e=>{
+ const t=e.target.closest('[data-a],[data-open],[data-tab],[data-edit],[data-pay],[data-rm],[data-mode]');if(!t)return;
+ if(t.dataset.a==='closeov'){if(e.target===t)close();return}
+ if(t.dataset.open){go(t.dataset.open);return}
+ if(t.dataset.tab){tab=t.dataset.tab;renderTrip();return}
+ if(t.dataset.mode){const{p}=readParts();ed.mode=t.dataset.mode;const amt=parseMoney($('#xa').value);ed.parts={};const ids=Object.keys(p).filter(k=>p[k]>0);const s=!isNaN(amt)?split(amt,Object.fromEntries(ids.map(k=>[k,1]))):{};for(const k of ids)ed.parts[k]=ed.mode==='val'?(s[k]||0):1;for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b===t);drawParts();return}
+ if(t.dataset.edit){const x=exps.find(x=>x.id===t.dataset.edit);if(x)expForm(x);return}
+ if(t.dataset.pay){const[f,to,a]=t.dataset.pay.split('|');t.disabled=true;if(await act(()=>rpc('save_expense',{p_trip:cur.id,p_id:uuid(),p_data:{kind:'pay',payer:f,to,amt:Number(a),date:today(),at:Date.now()}})))toast('Pagamento registrado.');return}
+ if(t.dataset.rm){const id=t.dataset.rm;if(exps.some(x=>x.payer===id||x.to===id||(x.parts&&x.parts[id]))){toast('Essa pessoa já aparece em despesas. Edite ou apague essas despesas antes.');return}
+  await act(()=>rpc('remove_person',{p_trip:cur.id,p_pid:id}));return}
+ const a=t.dataset.a;
+ if(a==='home')go(null);
+ else if(a==='newtrip')tripForm();
+ else if(a==='close')close();
+ else if(a==='newexp')expForm(null);
+ else if(a==='retry'){cur._err=false;renderTrip();loadTrip(cur.id)}
+ else if(a==='share')shareLink();
+ else if(a==='copylink')copy(linkFor(cur.id),'Link copiado. Cole no grupo da viagem.');
+ else if(a==='forget'){forget(cur.id);go(null)}
+ else if(a==='delexp'){if(t.dataset.sure){if(await act(()=>rpc('delete_expense',{p_trip:cur.id,p_id:ed.id})))close()}else{t.dataset.sure=1;t.textContent='Toque de novo para apagar'}}
+ else if(a==='deltrip'){if(t.dataset.sure){const id=cur.id;busy++;try{await rpc('delete_trip',{p_id:id});forget(id);busy--;go(null)}catch(er){busy--;fail(er)}}else{t.dataset.sure=1;t.textContent='Tem certeza? Toque de novo para apagar tudo'}}
+ else if(a==='copy'){const{b,paid,cons}=balances();const tot=exps.filter(x=>x.kind!=='pay').reduce((a,x)=>a+x.amt,0);const st=settle(b);
+  const txt=`*${cur.name}*\nTotal gasto: ${M(tot)}\n\n*Por pessoa (pagou / consumiu)*\n${cur.people.map(p=>`${p.name}: ${M(paid[p.id])} / ${M(cons[p.id])}`).join('\n')}\n\n*Acerto*\n${st.length?st.map(s=>`${pname(s.from)} paga ${M(s.amt)} para ${pname(s.to)}`).join('\n'):'Ninguém deve nada.'}\n\n${linkFor(cur.id)}`;
+  copy(txt,'Resumo copiado.')}
+});
+document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#fexp'))return;if(t.dataset.chk&&ed.mode!=='eq'){const i=document.querySelector(`[data-w="${CSS.escape(t.dataset.chk)}"]`);if(i){if(t.checked&&!i.value)i.value=ed.mode==='cot'?'1':'';if(!t.checked)i.value=''}}else if(t.dataset.w){const c=document.querySelector(`[data-chk="${CSS.escape(t.dataset.w)}"]`);if(c)c.checked=!!t.value.trim()&&t.value.trim()!=='0'}preview()});
+document.addEventListener('change',async e=>{const t=e.target;if(!cur||cur._loading)return;
+ if(t.dataset.pid){const name=t.value.trim();if(!name)return;await act(()=>rpc('rename_person',{p_trip:cur.id,p_pid:t.dataset.pid,p_name:name.slice(0,40)}))}
+ else if(t.id==='tn'&&t.value.trim())await act(()=>rpc('update_trip',{p_id:cur.id,p_name:t.value.trim().slice(0,80),p_cur:null}));
+ else if(t.id==='tc')await act(()=>rpc('update_trip',{p_id:cur.id,p_name:null,p_cur:t.value}));
+});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const btn=f.querySelector('button.pri');
+ if(f.id==='ftrip'){const name=$('#fn').value.trim();if(!name){$('#ferr').textContent='Dê um nome para a viagem.';return}
+  const people=$('#fp').value.split(/[,;\n]/).map(s=>s.trim()).filter(Boolean).slice(0,50).map(n=>({id:pid(),name:n.slice(0,40)}));
+  btn.disabled=true;btn.textContent='Criando…';
+  try{const id=await rpc('create_trip',{p_name:name.slice(0,80),p_cur:$('#fc').value,p_start:$('#fd').value||today(),p_people:people});remember(id);close();if(!people.length)nextTab='pessoas';go(id)}catch(er){fail(er);btn.disabled=false;btn.textContent='Criar'}}
+ else if(f.id==='fexp')saveExp(btn);
+ else if(f.id==='addp'){const n=$('#np').value.trim();if(!n)return;$('#np').value='';await act(()=>rpc('add_person',{p_trip:cur.id,p_pid:pid(),p_name:n.slice(0,40)}));const np=$('#np');if(np)np.focus()}
+ else if(f.id==='fjoin'){const v=$('#jl').value.trim();const m=v.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);if(m)go(m[0].toLowerCase());else toast('Não reconheci esse link. Peça para te mandarem de novo.')}
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ovl').innerHTML)close()});
+window.addEventListener('hashchange',route);
+if(configured)route();else renderHome();
+}
+</script>
+</body>
+</html>
