@@ -1,6 +1,7 @@
-// Configuração do app. Troque os valores abaixo pelos do seu projeto Supabase.
+// Configuração do app. A chave abaixo é a "publishable" do Supabase: ela é pública por natureza
+// e só dá acesso às funções do app (as tabelas ficam fechadas).
 window.APP_CONFIG = {
   name: "Quitô",
-  supabaseUrl: "COLE_AQUI_O_PROJECT_URL",
-  supabaseKey: "COLE_AQUI_A_CHAVE_PUBLISHABLE"
+  supabaseUrl: "https://czfshejljktbhfxifnfy.supabase.co",
+  supabaseKey: "sb_publishable_xVFti1i-ZUhMPszrFP3xnA_R3YUw_f9"
 };
