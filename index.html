@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Conta de Bordo</title>
+<title>Quitô</title>
 <meta name="description" content="Divida as despesas da viagem entre amigos e família: registre quem pagou cada gasto e veja quem deve pagar quanto para quem.">
 <meta name="theme-color" content="#bfe3ee">
 <link rel="manifest" href="manifest.webmanifest">
@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Conta de Bordo">
+<meta name="apple-mobile-web-app-title" content="Quitô">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -95,14 +95,14 @@ textarea{width:100%;min-height:160px;font:14px/1.4 Overpass,sans-serif;border-ra
 </style>
 </head>
 <body>
-<header><svg aria-hidden="true" viewBox="0 0 400 120" preserveAspectRatio="none"><path d="M-10 95 C60 60 90 110 160 80 S260 20 330 50 410 30 420 20" fill="none" stroke="var(--mag)" stroke-width="2.2" stroke-dasharray="6 6" vector-effect="non-scaling-stroke" opacity=".45"/><path d="M-10 30 C50 10 110 40 170 22 S300 0 420 12" fill="none" stroke="var(--brown)" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".35"/><path d="M-10 48 C50 28 110 58 170 40 S300 18 420 30" fill="none" stroke="var(--brown)" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".25"/></svg><div class="in" id="hd"><h1>Conta de Bordo</h1></div></header>
+<header><svg aria-hidden="true" viewBox="0 0 400 120" preserveAspectRatio="none"><path d="M-10 95 C60 60 90 110 160 80 S260 20 330 50 410 30 420 20" fill="none" stroke="var(--mag)" stroke-width="2.2" stroke-dasharray="6 6" vector-effect="non-scaling-stroke" opacity=".45"/><path d="M-10 30 C50 10 110 40 170 22 S300 0 420 12" fill="none" stroke="var(--brown)" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".35"/><path d="M-10 48 C50 28 110 58 170 40 S300 18 420 30" fill="none" stroke="var(--brown)" stroke-width="1" vector-effect="non-scaling-stroke" opacity=".25"/></svg><div class="in" id="hd"><h1>Quitô</h1></div></header>
 <main id="mn"><p class="empty">Carregando…</p></main>
 <div id="ovl"></div>
 <script src="config.js"></script>
 <script>
 {
 const CFG=window.APP_CONFIG||{};
-const APP=CFG.name||'Conta de Bordo';
+const APP=CFG.name||'Quitô';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^crypto.getRandomValues(new Uint8Array(1))[0]&15>>c/4).toString(16));
@@ -124,7 +124,7 @@ async function rpc(fn,args){
  if(!r.ok){let m='';try{m=(await r.json()).message}catch{}throw new Error(m||('Erro '+r.status))}
  const t=await r.text();return t?JSON.parse(t):null;
 }
-const LS='cdb_trips';
+const LS='quito_trips';
 const myIds=()=>{try{return JSON.parse(localStorage.getItem(LS)||'[]').filter(isId)}catch{return[]}};
 const remember=id=>{try{const a=myIds().filter(x=>x!==id);a.unshift(id);localStorage.setItem(LS,JSON.stringify(a.slice(0,100)))}catch{}};
 const forget=id=>{try{localStorage.setItem(LS,JSON.stringify(myIds().filter(x=>x!==id)))}catch{}};

@@ -1,4 +1,4 @@
-# Conta de Bordo
+# Quitô
 
 App web para dividir as despesas de uma viagem entre amigos ou família. Cada pessoa registra o que pagou e o app calcula o acerto final: quem paga quanto para quem.
 

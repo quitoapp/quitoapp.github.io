@@ -1,6 +1,6 @@
 {
-  "name": "Conta de Bordo",
-  "short_name": "Conta de Bordo",
+  "name": "Quitô",
+  "short_name": "Quitô",
   "description": "Divida as despesas da viagem entre amigos e família.",
   "start_url": "./",
   "scope": "./",
