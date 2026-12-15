@@ -2,7 +2,7 @@
 
 App web para dividir as despesas de uma viagem entre amigos ou família. Cada pessoa registra o que pagou e o app calcula o acerto final: quem paga quanto para quem.
 
-Funciona no navegador de qualquer celular (Android e iPhone) e pode ser instalado na tela inicial. Não precisa de login: quem tem o link de uma viagem pode ver e registrar despesas nela.
+Funciona no navegador de qualquer celular (Android e iPhone) e pode ser instalado na tela inicial. Cada pessoa entra com e-mail e senha e vê só as viagens de que participa. Para chamar a turma, quem está na viagem manda o link de convite.
 
 ## Como funciona
 
@@ -19,7 +19,15 @@ Funciona no navegador de qualquer celular (Android e iPhone) e pode ser instalad
 3. Em **Project Settings > API**, copie o Project URL e a chave *publishable* (ou *anon public*) para o arquivo [`config.js`](config.js).
 4. Publique os arquivos em qualquer hospedagem estática (ex.: GitHub Pages).
 
-As tabelas ficam fechadas para acesso direto. O app só conversa com o banco por funções que exigem o código (UUID) da viagem, então ninguém consegue listar as viagens dos outros.
+As tabelas ficam fechadas para acesso direto. O app só conversa com o banco por funções que exigem login e que a pessoa participe da viagem.
+
+### Segurança
+
+- **Convite:** o link de convite (`#convite=...`) é diferente do código da viagem. Quem criou a viagem pode trocar o link (o antigo para de funcionar) e remover alguém.
+- **Despesas:** cada despesa guarda quem lançou. Só essa pessoa ou quem criou a viagem pode editar ou apagar. A aba Pessoas mostra o histórico do que cada um fez.
+- **Dados:** o banco confere cada despesa (valor, data, pessoas, divisão) antes de gravar.
+- **Anti-robô (opcional):** crie um widget no Cloudflare Turnstile, cole a Site Key em `turnstileSiteKey` no `config.js` e a Secret Key no Supabase em Authentication > Bot and Abuse Protection.
+- Ao atualizar um banco que já existe, rode só o arquivo [`supabase-atualizacao-4.sql`](supabase-atualizacao-4.sql).
 
 ## Arquivos
 

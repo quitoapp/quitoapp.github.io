@@ -108,6 +108,9 @@ main{max-width:760px;margin:0 auto;padding:8px 20px 130px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:96px;background:#fff;color:#000;padding:10px 18px;border-radius:12px;z-index:20;max-width:90vw;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .person{display:flex;gap:8px;align-items:center;padding:6px 0}
 .person input{flex:1}
+.mem{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:15px}.mem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mem small{color:var(--soft)}
+.log{list-style:none;padding:0;margin:8px 0 0;font-size:14px;color:var(--soft)}.log li{padding:6px 0;border-top:1px solid var(--line)}.log b{color:var(--ink);font-weight:600}.log time{display:block;font-size:12.5px;color:var(--dim)}
+.cf{margin-top:14px;min-height:65px}
 .addp{display:flex;gap:8px;margin-top:12px}
 .addp input{flex:1}
 .auth{max-width:420px;margin:24px auto 0;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px}
@@ -165,8 +168,13 @@ const BASE=configured?CFG.supabaseUrl.replace(/\/$/,''):'';
 const SK='quito_session';
 let session=null;try{session=JSON.parse(localStorage.getItem(SK)||'null')}catch{}
 const saveSession=x=>{session=x;try{x?localStorage.setItem(SK,JSON.stringify(x)):localStorage.removeItem(SK)}catch{}};
-const userName=()=>session&&session.user&&(session.user.email||'').replace(/@quito\.app$/,'')||'';
-const toEmail=u=>u.includes('@')?u:u+'@quito.app';
+const userName=()=>session&&session.user&&(session.user.email||'').replace(/@quito\.(app|invalid)$/,'')||'';
+/* contas antigas criadas só com nome de usuário ficam em nome@quito.invalid (domínio que nunca recebe e-mail) */
+const toEmail=u=>u.includes('@')?u:u+'@quito.invalid';
+const legacyUser=()=>!!(session&&session.user&&/@quito\.(app|invalid)$/.test(session.user.email||''));
+const whoName=e=>String(e||'alguém').replace(/@quito\.(app|invalid)$/,'');
+const INV=/^convite=([0-9a-f]{32})$/i;
+const inviteCode=h=>{const m=INV.exec(h||'');return m?m[1].toLowerCase():null};
 async function authCall(path,body,tok,method){
  const h={'Content-Type':'application/json',apikey:CFG.supabaseKey};if(tok)h.Authorization='Bearer '+tok;
  const r=await fetch(BASE+'/auth/v1/'+path,{method:method||'POST',headers:h,body:JSON.stringify(body||{})});
@@ -174,6 +182,13 @@ async function authCall(path,body,tok,method){
  if(!r.ok){const e=new Error((j&&(j.msg||j.message||j.error_description||j.error))||('Erro '+r.status));e.code=j&&(j.error_code||j.code);e.status=r.status;throw e}
  return j;
 }
+/* CAPTCHA (Cloudflare Turnstile): só liga se config.js tiver turnstileSiteKey */
+const CAPTCHA=CFG.turnstileSiteKey||'';let tsId=null,tsLoad=null;
+function loadTs(){if(!tsLoad)tsLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';s.async=true;s.onload=ok;s.onerror=no;document.head.appendChild(s)});return tsLoad}
+function mountCaptcha(){tsId=null;const el=$('#cf');if(!CAPTCHA||!el)return;loadTs().then(()=>{if(!document.contains(el))return;tsId=window.turnstile.render(el,{sitekey:CAPTCHA,theme:'dark',language:'pt-br'})}).catch(()=>{el.textContent='Não foi possível carregar a verificação anti-robô. Recarregue a página.'})}
+function captchaToken(){if(!CAPTCHA)return null;try{return tsId!==null&&window.turnstile.getResponse(tsId)||''}catch{return''}}
+function resetCaptcha(){try{if(tsId!==null)window.turnstile.reset(tsId)}catch{}}
+const withCaptcha=(body,tk)=>tk?{...body,gotrue_meta_security:{captcha_token:tk}}:body;
 const withExp=j=>({...j,expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600)});
 let refreshing=null;
 async function token(){
@@ -191,6 +206,7 @@ function authMsg(e){const m=String(e&&e.message||'');const c=String(e&&e.code||'
  if(/weak_password|at least/i.test(c+m))return'A senha precisa ter pelo menos 6 caracteres.';
  if(/email_not_confirmed/i.test(c+m))return'Conta ainda não liberada. Avise quem administra o app.';
  if(/signup_disabled|not allowed/i.test(c+m))return'Cadastro desativado no momento.';
+ if(/captcha/i.test(c+m))return'Confirme a verificação anti-robô e tente de novo.';
  if(/rate|too many/i.test(c+m))return'Muitas tentativas. Espere um pouco e tente de novo.';
  return navigator.onLine===false?'Sem internet. Tente de novo quando conectar.':(m||'Não foi possível entrar.');
 }
@@ -216,7 +232,7 @@ const pname=id=>{const p=cur&&cur.people.find(x=>x.id===id);return p?p.name:'(re
 async function loadHome(){try{trips=await rpc('my_trips')||[]}catch(e){trips=trips||[];fail(e)}if(!cur)renderHome()}
 async function loadTrip(id,quiet){
  if(busy&&quiet)return;
- try{if(cur&&cur.id===id&&cur._loading&&!(await rpc('join_trip',{p_id:id}))){cur={id,_missing:true,people:[]};exps=[];renderTrip();return}
+ try{if(cur&&cur.id===id&&cur._loading&&!(await rpc('join_trip',{p_id:id}))){cur={id,_missing:true,_denied:true,people:[]};exps=[];renderTrip();return}
   const t=await rpc('get_trip',{p_id:id});if(!cur||cur.id!==id)return;
   if(!t){cur={id,_missing:true,people:[]};exps=[];renderTrip();return}
   if(quiet&&cur.updated_at===t.updated_at&&!cur._loading)return;
@@ -233,10 +249,17 @@ function settle(b){const d=[],c=[];for(const k in b){if(b[k]<0)d.push([k,-b[k]])
 
 /* ---------- navegação ---------- */
 const linkFor=id=>location.origin+location.pathname+'#'+id;
+const inviteLink=()=>location.origin+location.pathname+'#convite='+cur.invite;
 function route(){
  const h=decodeURIComponent(location.hash.slice(1));
  clearInterval(poll);poll=null;
- if(configured&&(!session||recovering)){cur=null;exps=[];trips=null;close();renderAuth(isId(h));scrollTo(0,0);return}
+ if(configured&&(!session||recovering)){cur=null;exps=[];trips=null;close();renderAuth(isId(h)||!!inviteCode(h));scrollTo(0,0);return}
+ const code=inviteCode(h);
+ if(code){cur=null;exps=[];document.body.classList.remove('home');topUser();$('#hd').innerHTML='<h1>Entrando na viagem…</h1>';$('#mn').innerHTML='';
+  rpc('join_by_invite',{p_code:code}).then(id=>{if(inviteCode(decodeURIComponent(location.hash.slice(1)))!==code)return;
+   if(id){history.replaceState(null,'',location.pathname+location.search+'#'+id);route()}
+   else{$('#hd').innerHTML='<button class="back" data-a="home">← Viagens</button><h1>Convite inválido</h1>';$('#mn').innerHTML='<p class="empty">Esse link de convite foi trocado ou a viagem foi apagada. Peça um link novo para alguém da viagem.</p><div class="acts"><span></span><button data-a="home">Voltar para as viagens</button></div>'}})
+  .catch(e=>{fail(e);go(null)});scrollTo(0,0);return}
  if(isId(h)){if(!cur||cur.id!==h){cur={id:h,people:[],_loading:true};exps=[];tab=nextTab||'desp'}nextTab=null;renderTrip();loadTrip(h);
   poll=setInterval(()=>{if(document.visibilityState==='visible'&&cur&&!$('#ovl').innerHTML)loadTrip(cur.id,true)},8000)}
  else{cur=null;exps=[];renderHome();loadHome()}
@@ -258,8 +281,8 @@ function renderAuth(invite){
  const pw=m==='forgot'?'':`<label for="ap">${m==='newpw'?'Nova senha':'Senha'}</label><div class="pwbox"><input id="ap" type="password" autocomplete="${m==='in'?'current-password':'new-password'}" placeholder="mínimo 6 caracteres"><button type="button" class="eye" data-a="togglepw" aria-label="Mostrar senha" aria-pressed="false">${EYE}</button></div>`;
  const lbl={in:'Entrar',up:'Criar conta e entrar',forgot:'Enviar link',newpw:'Salvar nova senha'}[m];
  const foot={in:'<button type="button" class="link" data-auth="forgot">Esqueci minha senha</button>',up:'Use o seu e-mail, ele é o seu login. Se esquecer a senha, dá para receber um link nele para criar outra.',forgot:'<button type="button" class="link" data-auth="in">← Voltar para Entrar</button>',newpw:''}[m];
- $('#mn').innerHTML=`<form class="auth" id="fauth" novalidate>${seg}${em}${pw}<p class="err" id="aerr"></p>${authNote?`<p class="hint ok" id="anote">${esc(authNote)}</p>`:''}<button class="pri">${lbl}</button>${foot?`<p class="hint" style="margin-top:12px">${foot}</p>`:''}</form>`;
- authNote='';
+ $('#mn').innerHTML=`<form class="auth" id="fauth" novalidate>${seg}${em}${pw}${CAPTCHA&&m!=='newpw'?'<div class="cf" id="cf"></div>':''}<p class="err" id="aerr"></p>${authNote?`<p class="hint ok" id="anote">${esc(authNote)}</p>`:''}<button class="pri">${lbl}</button>${foot?`<p class="hint" style="margin-top:12px">${foot}</p>`:''}</form>`;
+ authNote='';mountCaptcha();
 }
 /* volta do link de "esqueci minha senha" (Supabase manda os dados depois do #) */
 async function readAuthHash(){
@@ -279,6 +302,7 @@ function renderHome(){
  const list=trips||[];
  $('#mn').innerHTML=`<div class="acts" style="margin-top:16px"><h2 style="margin:0">Suas viagens</h2><button class="pri" data-a="newtrip">+ Nova viagem</button></div>
  ${trips===null?'<p class="empty">Carregando viagens…</p>':list.length?'<div class="trips">'+list.map(t=>`<button class="trip" data-open="${esc(t.id)}"><b>${esc(t.name)}${t.closed?'<span class="tag">Encerrada</span>':''}</b><span>${Number(t.n)||0} pessoas · ${esc(t.cur)}${t.start?' · '+esc(fmtDate(t.start)):''}</span></button>`).join('')+'</div>':'<p class="empty">Você ainda não está em nenhuma viagem. Crie uma nova ou abra o link que alguém te mandou.</p>'}
+ ${legacyUser()?`<div class="note"><b>Cadastre seu e-mail.</b> Sua conta foi criada só com nome de usuário, então não dá para recuperar a senha se você esquecer. Coloque seu e-mail abaixo: ele passa a ser o seu login.<form class="join" id="femail"><input id="ne" type="email" inputmode="email" autocomplete="email" placeholder="seuemail@exemplo.com" aria-label="Seu e-mail"><button>Salvar</button></form></div>`:''}
  <h2>Recebeu um convite?</h2><form class="join" id="fjoin"><input id="jl" placeholder="Cole aqui o link da viagem" aria-label="Link da viagem"><button>Abrir</button></form>
  <div class="note"><b>Como instalar no celular:</b> no iPhone, abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". No Android, abra no Chrome, toque no menu ⋮ e depois em "Adicionar à tela inicial" ou "Instalar app".</div>`;
 }
@@ -286,7 +310,7 @@ function renderTrip(){
  if(!cur)return;
  document.body.classList.remove('home');topUser();
  const back='<button class="back" data-a="home">← Viagens</button>';
- if(cur._missing){$('#hd').innerHTML=back+'<h1>Viagem não encontrada</h1>';$('#mn').innerHTML='<p class="empty">O link pode estar errado ou a viagem foi apagada.</p><div class="acts"><span></span><button data-a="home">Voltar para as viagens</button></div>';return}
+ if(cur._missing){$('#hd').innerHTML=back+(cur._denied?'<h1>Sem acesso a esta viagem</h1>':'<h1>Viagem não encontrada</h1>');$('#mn').innerHTML=(cur._denied?'<p class="empty">Você ainda não participa desta viagem, ou ela foi apagada. Para entrar, peça a alguém da viagem o link de convite.</p>':'<p class="empty">O link pode estar errado ou a viagem foi apagada.</p>')+'<div class="acts"><span></span><button data-a="home">Voltar para as viagens</button></div>';return}
  if(cur._loading){$('#hd').innerHTML=back+'<h1>Carregando…</h1>';$('#mn').innerHTML=cur._err?'<p class="empty">Não foi possível carregar. Verifique a internet.</p><div class="acts"><span></span><button data-a="retry">Tentar de novo</button></div>':'<p class="empty">Carregando viagem…</p>';return}
  document.title=cur.name+' · '+APP;
  const closed=!!cur.closed_at;const {b,paid,cons}=balances();const tot=exps.filter(x=>x.kind!=='pay').reduce((a,x)=>a+x.amt,0);const n=cur.people.length||1;
@@ -310,11 +334,15 @@ function renderTrip(){
   h+=`<h2>Resumo por pessoa</h2><table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr><th style="text-align:start">Pessoa</th><th style="text-align:end">Pagou</th><th style="text-align:end">Consumiu</th></tr></thead><tbody>${cur.people.map(p=>`<tr style="border-top:1px solid var(--line)"><td style="padding:8px 0">${esc(p.name)}</td><td style="text-align:end">${M(paid[p.id])}</td><td style="text-align:end">${M(cons[p.id])}</td></tr>`).join('')}</tbody></table>
   <div class="acts">${closed?'<button class="link" data-a="reopen">Reabrir viagem</button>':'<span></span>'}<button data-a="sharesum">Compartilhar resumo</button></div>`;
  }else{
-  h+=`<h2>Convidar a turma</h2><p class="hint">Mande o link para a turma. Quem abrir entra com o próprio usuário e a viagem passa a aparecer na conta dela.</p><div class="share"><button class="pri" data-a="share">Compartilhar link</button><button data-a="copylink">Copiar link</button></div>`;
+  h+=`<h2>Convidar a turma</h2><p class="hint">Mande o link de convite para a turma. Quem abrir entra com a própria conta e a viagem passa a aparecer para ela.</p><div class="share"><button class="pri" data-a="share">Compartilhar convite</button><button data-a="copylink">Copiar convite</button></div>${cur.is_owner?'<p class="hint">O link vazou ou foi parar no grupo errado? <button class="link" data-a="rotate">Trocar o link de convite</button>. O antigo para de funcionar, e quem já entrou continua na viagem.</p>':''}`;
+  const mem=cur.members||[];
+  h+=`<h2>Quem tem acesso</h2><p class="hint">Contas que entraram na viagem.${cur.is_owner?' Como você criou a viagem, pode remover alguém.':''}</p>`+mem.map(m=>`<div class="mem"><span>${esc(whoName(m.email))}${m.id===cur.me?' <small>(você)</small>':''}${m.owner?' <small>· criou a viagem</small>':''}</span>${cur.is_owner&&m.id!==cur.me?`<button class="link" data-rmm="${esc(m.id)}">Remover</button>`:''}</div>`).join('');
   h+='<h2>Participantes</h2>'+cur.people.map(p=>`<div class="person"><input value="${esc(p.name)}" data-pid="${esc(p.id)}" aria-label="Nome"><button class="link" data-rm="${esc(p.id)}">Remover</button></div>`).join('')+
   `<form class="addp" id="addp"><input id="np" placeholder="Nome da pessoa" aria-label="Nova pessoa"><button class="pri">Adicionar</button></form>
   <h2>Viagem</h2><div class="grid2"><div><label for="tn">Nome</label><input id="tn" value="${esc(cur.name)}"></div><div><label for="tc">Moeda</label><select id="tc">${CUR.map(c=>`<option ${c===cur.cur?'selected':''}>${c}</option>`).join('')}</select></div></div>
   <div class="acts"><button class="link" data-a="leave">Sair desta viagem</button>${cur.is_owner?'<button class="link" data-a="deltrip">Apagar esta viagem para todos</button>':'<span></span>'}</div>`;
+  const lg=cur.log||[];
+  if(lg.length)h+='<h2>Histórico</h2><p class="hint">O que cada pessoa fez por último nesta viagem.</p><ul class="log">'+lg.map(l=>`<li><b>${esc(whoName(l.who))}</b> ${esc(l.action)}${l.detail?' '+esc(l.detail):''}<time>${esc(new Date(l.at).toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</time></li>`).join('')+'</ul>';
  }
  h+=`<p class="sync">Atualiza sozinho a cada poucos segundos${lastSync?' · última: '+new Date(lastSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):''}</p>`;
  const mn=$('#mn');const fa=document.activeElement;if(tab==='pessoas'&&fa&&mn.contains(fa)&&fa.tagName==='INPUT')return;
@@ -331,17 +359,21 @@ function tripForm(){sheet(`<h3>Nova viagem</h3><form id="ftrip"><label for="fn">
  <p class="err" id="ferr"></p><div class="acts"><span></span><div class="r"><button type="button" data-a="close">Cancelar</button><button class="pri">Criar</button></div></div></form>`)}
 
 let ed=null;
+const memberName=id=>{const m=(cur.members||[]).find(m=>m.id===id);return m?whoName(m.email):'alguém que saiu da viagem'};
+const canEdit=x=>!x||!x.by||x.by===cur.me||!!cur.is_owner;
 function expForm(x){
- const people=cur.people;
+ const people=cur.people;const ro=!canEdit(x);
+ const byTxt=x&&x.by?`<p class="hint">Lançado por ${esc(x.by===cur.me?'você':memberName(x.by))}.${ro?' Só essa pessoa ou quem criou a viagem pode alterar.':''}</p>`:'';
+ const actsRo='<div class="acts"><span></span><button type="button" data-a="close">Fechar</button></div>';
  ed=x?{...x,parts:{...x.parts}}:{kind:'exp',desc:'',amt:0,payer:people[0]&&people[0].id,mode:'eq',parts:Object.fromEntries(people.map(p=>[p.id,1])),date:today(),cat:'comida'};
- if(ed.kind==='pay'){sheet(`<h3>Pagamento</h3><form id="fexp"><p>${esc(pname(ed.payer))} pagou ${esc(pname(ed.to))}</p><label for="xa">Valor</label><input id="xa" inputmode="decimal" value="${(ed.amt/100).toFixed(2).replace('.',',')}"><label for="xd">Data</label><input id="xd" type="date" value="${esc(ed.date)}"><p class="err" id="ferr"></p><div class="acts"><button type="button" class="link" data-a="delexp">Apagar</button><div class="r"><button type="button" data-a="close">Cancelar</button><button class="pri">Salvar</button></div></div></form>`);return}
+ if(ed.kind==='pay'){sheet(`<h3>Pagamento</h3><form id="fexp"><p>${esc(pname(ed.payer))} pagou ${esc(pname(ed.to))}</p><label for="xa">Valor</label><input id="xa" inputmode="decimal" value="${(ed.amt/100).toFixed(2).replace('.',',')}"><label for="xd">Data</label><input id="xd" type="date" value="${esc(ed.date)}">${byTxt}<p class="err" id="ferr"></p>${ro?actsRo:'<div class="acts"><button type="button" class="link" data-a="delexp">Apagar</button><div class="r"><button type="button" data-a="close">Cancelar</button><button class="pri">Salvar</button></div></div>'}</form>`);return}
  sheet(`<h3>${x?'Editar despesa':'Nova despesa'}</h3><form id="fexp">
  <label for="xs">Descrição</label><input id="xs" value="${esc(ed.desc)}" placeholder="Ex.: Jantar no centro" required>
  <div class="grid2"><div><label for="xa">Valor (${esc(cur.cur)})</label><input id="xa" inputmode="decimal" placeholder="0,00" value="${ed.amt?(ed.amt/100).toFixed(2).replace('.',','):''}"></div><div><label for="xd">Data</label><input id="xd" type="date" value="${esc(ed.date)}"></div></div>
  <div class="grid2"><div><label for="xp">Quem pagou</label><select id="xp">${people.map(p=>`<option value="${esc(p.id)}" ${p.id===ed.payer?'selected':''}>${esc(p.name)}</option>`).join('')}</select></div><div><label for="xc">Categoria</label><select id="xc">${CATS.map(c=>`<option value="${c[0]}" ${c[0]===ed.cat?'selected':''}>${c[1]}</option>`).join('')}</select></div></div>
  <label>Como dividir</label><div class="seg">${[['eq','Igual'],['cot','Por cotas'],['val','Valores']].map(([k,l])=>`<button type="button" data-mode="${k}" aria-pressed="${ed.mode===k}">${l}</button>`).join('')}</div>
  <p class="hint" id="mh"></p><div id="parts"></div>
- <p class="err" id="ferr"></p><div class="acts">${x?'<button type="button" class="link" data-a="delexp">Apagar</button>':'<span></span>'}<div class="r"><button type="button" data-a="close">Cancelar</button><button class="pri">Salvar</button></div></div></form>`);
+ ${byTxt}<p class="err" id="ferr"></p>${ro?actsRo:`<div class="acts">${x?'<button type="button" class="link" data-a="delexp">Apagar</button>':'<span></span>'}<div class="r"><button type="button" data-a="close">Cancelar</button><button class="pri">Salvar</button></div></div>`}</form>`);
  drawParts();
 }
 function drawParts(){
@@ -375,21 +407,22 @@ function shareSheet(title,hint,txt){shareTxt=txt;
  sheet(`<h3>${esc(title)}</h3><p class="hint">${esc(hint)}</p><textarea readonly rows="6">${esc(txt)}</textarea>
  <div class="shbtns"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Enviar no WhatsApp</a><button data-a="copyshare">Copiar</button>${mobileShare?'<button data-a="nativeshare">Outros apps</button>':''}</div>
  <div class="acts"><span></span><button class="link" data-a="close">Fechar</button></div>`)}
-function shareLink(){shareSheet('Convidar a turma','Mande este link no grupo. Quem abrir entra com o próprio usuário e já pode registrar despesas.',`Bora registrar os gastos da viagem "${cur.name}" no ${APP}: ${linkFor(cur.id)}`)}
+function shareLink(){shareSheet('Convidar a turma','Mande este link no grupo. Quem abrir entra com a própria conta e já pode registrar despesas.',`Bora registrar os gastos da viagem "${cur.name}" no ${APP}: ${inviteLink()}`)}
 function summaryText(){const{b,paid,cons}=balances();const tot=exps.filter(x=>x.kind!=='pay').reduce((a,x)=>a+x.amt,0);const st=settle(b);
  return `*${cur.name}*${cur.closed_at?' (viagem encerrada)':''}\nTotal gasto: ${M(tot)}\n\n*Por pessoa (pagou / consumiu)*\n${cur.people.map(p=>`${p.name}: ${M(paid[p.id])} / ${M(cons[p.id])}`).join('\n')}\n\n*Quem paga quem*\n${st.length?st.map(s=>`${pname(s.from)} paga ${M(s.amt)} para ${pname(s.to)}`).join('\n'):'Ninguém deve nada.'}\n\n${linkFor(cur.id)}`}
 async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(msg)}catch{sheet(`<h3>Copiar</h3><p class="hint">Selecione e copie o texto abaixo.</p><textarea readonly>${esc(txt)}</textarea><div class="acts"><span></span><button data-a="close">Fechar</button></div>`)}}
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',async e=>{
- const t=e.target.closest('[data-a],[data-auth],[data-open],[data-tab],[data-edit],[data-pay],[data-rm],[data-mode]');if(!t)return;
+ const t=e.target.closest('[data-a],[data-auth],[data-open],[data-tab],[data-edit],[data-pay],[data-rm],[data-rmm],[data-mode]');if(!t)return;
  if(t.dataset.a==='closeov'){if(e.target===t)close();return}
- if(t.dataset.auth){authMode=t.dataset.auth;const ai=$('#au'),u=ai?ai.value:'';renderAuth(isId(decodeURIComponent(location.hash.slice(1))));if($('#au'))$('#au').value=u;return}
+ if(t.dataset.auth){authMode=t.dataset.auth;const ai=$('#au'),u=ai?ai.value:'';{const hh=decodeURIComponent(location.hash.slice(1));renderAuth(isId(hh)||!!inviteCode(hh))}if($('#au'))$('#au').value=u;return}
  if(t.dataset.open){go(t.dataset.open);return}
  if(t.dataset.tab){tab=t.dataset.tab;renderTrip();return}
  if(t.dataset.mode){const{p}=readParts();ed.mode=t.dataset.mode;const amt=parseMoney($('#xa').value);ed.parts={};const ids=Object.keys(p).filter(k=>p[k]>0);const s=!isNaN(amt)?split(amt,Object.fromEntries(ids.map(k=>[k,1]))):{};for(const k of ids)ed.parts[k]=ed.mode==='val'?(s[k]||0):1;for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b===t);drawParts();return}
  if(t.dataset.edit){const x=exps.find(x=>x.id===t.dataset.edit);if(x&&cur.closed_at&&x.kind!=='pay'){toast('Viagem encerrada. Reabra no Resumo final para editar.');return}if(x)expForm(x);return}
  if(t.dataset.pay){const[f,to,a]=t.dataset.pay.split('|');t.disabled=true;if(await act(()=>rpc('save_expense',{p_trip:cur.id,p_id:uuid(),p_data:{kind:'pay',payer:f,to,amt:Number(a),date:today(),at:Date.now()}})))toast('Pagamento registrado.');return}
+ if(t.dataset.rmm){if(t.dataset.sure){t.disabled=true;if(await act(()=>rpc('remove_member',{p_trip:cur.id,p_user:t.dataset.rmm})))toast('Pessoa removida da viagem. Troque o link de convite se ela ainda tiver o link.')}else{t.dataset.sure=1;t.textContent='Toque de novo para remover'}return}
  if(t.dataset.rm){const id=t.dataset.rm;if(exps.some(x=>x.payer===id||x.to===id||(x.parts&&x.parts[id]))){toast('Essa pessoa já aparece em despesas. Edite ou apague essas despesas antes.');return}
   await act(()=>rpc('remove_person',{p_trip:cur.id,p_pid:id}));return}
  const a=t.dataset.a;
@@ -405,7 +438,8 @@ document.addEventListener('click',async e=>{
  else if(a==='endtrip')sheet(`<h3>Encerrar viagem</h3><p>O ${esc(APP)} vai fechar as contas e mostrar quem paga quem. Depois de encerrar, ninguém consegue lançar novas despesas, mas ainda dá para marcar os pagamentos. Se precisar, você pode reabrir depois.</p><div class="acts"><span></span><div class="r"><button data-a="close">Cancelar</button><button class="pri" data-a="endconfirm">Encerrar e ver acerto</button></div></div>`);
  else if(a==='endconfirm'){t.disabled=true;if(await act(()=>rpc('set_trip_closed',{p_id:cur.id,p_closed:true}))){close();tab='acerto';renderTrip();scrollTo(0,0)}else t.disabled=false}
  else if(a==='reopen'){if(t.dataset.sure){if(await act(()=>rpc('set_trip_closed',{p_id:cur.id,p_closed:false}))){tab='desp';renderTrip()}}else{t.dataset.sure=1;t.textContent='Toque de novo para reabrir'}}
- else if(a==='copylink')copy(linkFor(cur.id),'Link copiado. Cole no grupo da viagem.');
+ else if(a==='copylink')copy(inviteLink(),'Convite copiado. Cole no grupo da viagem.');
+ else if(a==='rotate'){if(t.dataset.sure){t.disabled=true;if(await act(()=>rpc('rotate_invite',{p_trip:cur.id})))toast('Link trocado. Mande o novo convite para quem ainda vai entrar.')}else{t.dataset.sure=1;t.textContent='Toque de novo para trocar o link'}}
  else if(a==='leave'){if(t.dataset.sure){busy++;try{await rpc('leave_trip',{p_id:cur.id});busy--;go(null)}catch(er){busy--;fail(er)}}else{t.dataset.sure=1;t.textContent='Toque de novo para sair (dá para voltar pelo link)'}}
  else if(a==='togglepw'){const i=$('#ap');const show=i.type==='password';i.type=show?'text':'password';t.setAttribute('aria-pressed',show);t.setAttribute('aria-label',show?'Esconder senha':'Mostrar senha');t.innerHTML=show?EYE_OFF:EYE;i.focus()}
  else if(a==='logout'){const tk=session&&session.access_token;saveSession(null);trips=null;cur=null;authMode='in';if(tk)authCall('logout',{},tk).catch(()=>{});go(null)}
@@ -422,8 +456,9 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
  if(f.id==='fauth'&&authMode==='forgot'){const u=$('#au').value.trim().toLowerCase(),er=$('#aerr');
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(u)){er.textContent='Digite o e-mail da sua conta.';return}
   er.textContent='';btn.disabled=true;btn.textContent='Enviando…';
-  try{await authCall('recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:u});authMode='in';authNote='Pronto! Se esse e-mail tiver conta, chega um link em instantes. Olhe também o spam.';renderAuth(false);$('#au').value=u}
-  catch(x){er.textContent=authMsg(x);btn.disabled=false;btn.textContent='Enviar link'}}
+  const ck=captchaToken();if(ck===''){er.textContent='Confirme a verificação anti-robô.';return}
+  try{await authCall('recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),withCaptcha({email:u},ck));authMode='in';authNote='Pronto! Se esse e-mail tiver conta, chega um link em instantes. Olhe também o spam.';renderAuth(false);$('#au').value=u}
+  catch(x){er.textContent=authMsg(x);resetCaptcha();btn.disabled=false;btn.textContent='Enviar link'}}
  else if(f.id==='fauth'&&authMode==='newpw'){const pw=$('#ap').value,er=$('#aerr');
   if(pw.length<6){er.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
   er.textContent='';btn.disabled=true;btn.textContent='Salvando…';
@@ -432,18 +467,24 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
  else if(f.id==='fauth'){const u=$('#au').value.trim().toLowerCase(),pw=$('#ap').value,er=$('#aerr');
   if(authMode==='up'?!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(u):!/^[^\s@]+(@[^\s@]+\.[^\s@]{2,})?$/.test(u)){er.textContent='Digite um e-mail válido, por exemplo maria@gmail.com.';return}
   if(pw.length<6){er.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
+  const ck=captchaToken();if(ck===''){er.textContent='Confirme a verificação anti-robô.';return}
   er.textContent='';btn.disabled=true;btn.textContent='Aguarde…';
-  try{let j;if(authMode==='up'){j=await authCall('signup',{email:u,password:pw});if(!j||!j.access_token)throw Object.assign(new Error('email_not_confirmed'),{code:'email_not_confirmed'})}
-   else j=await authCall('token?grant_type=password',{email:toEmail(u),password:pw});
+  try{let j;if(authMode==='up'){j=await authCall('signup',withCaptcha({email:u,password:pw},ck));if(!j||!j.access_token)throw Object.assign(new Error('email_not_confirmed'),{code:'email_not_confirmed'})}
+   else j=await authCall('token?grant_type=password',withCaptcha({email:toEmail(u),password:pw},ck));
    saveSession(withExp(j));await migrateLocal();route()}
-  catch(x){er.textContent=authMsg(x);btn.disabled=false;btn.textContent=authMode==='up'?'Criar conta e entrar':'Entrar'}}
+  catch(x){er.textContent=authMsg(x);resetCaptcha();btn.disabled=false;btn.textContent=authMode==='up'?'Criar conta e entrar':'Entrar'}}
  else if(f.id==='ftrip'){const name=$('#fn').value.trim();if(!name){$('#ferr').textContent='Dê um nome para a viagem.';return}
   const people=$('#fp').value.split(/[,;\n]/).map(s=>s.trim()).filter(Boolean).slice(0,50).map(n=>({id:pid(),name:n.slice(0,40)}));
   btn.disabled=true;btn.textContent='Criando…';
   try{const id=await rpc('create_trip',{p_name:name.slice(0,80),p_cur:$('#fc').value,p_start:$('#fd').value||today(),p_people:people});close();if(!people.length)nextTab='pessoas';go(id)}catch(er){fail(er);btn.disabled=false;btn.textContent='Criar'}}
  else if(f.id==='fexp')saveExp(btn);
  else if(f.id==='addp'){const n=$('#np').value.trim();if(!n)return;$('#np').value='';await act(()=>rpc('add_person',{p_trip:cur.id,p_pid:pid(),p_name:n.slice(0,40)}));const np=$('#np');if(np)np.focus()}
- else if(f.id==='fjoin'){const v=$('#jl').value.trim();const m=v.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);if(m)go(m[0].toLowerCase());else toast('Não reconheci esse link. Peça para te mandarem de novo.')}
+ else if(f.id==='fjoin'){const v=$('#jl').value.trim();const ci=v.match(/convite=([0-9a-f]{32})/i);const m=v.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);if(ci)location.hash='convite='+ci[1].toLowerCase();else if(m)go(m[0].toLowerCase());else toast('Não reconheci esse link. Peça para te mandarem de novo.')}
+ else if(f.id==='femail'){const u=$('#ne').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(u)){toast('Digite um e-mail válido.');return}
+  btn.disabled=true;try{const j=await authCall('user',{email:u},await token(),'PUT');
+   if(j&&j.email===u){saveSession({...session,user:j});toast('Pronto! Agora entre com '+u+'.');renderHome()}
+   else{toast('Mandamos um link de confirmação para '+u+'. Abra para concluir.');btn.disabled=false}}
+  catch(x){toast(authMsg(x));btn.disabled=false}}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ovl').innerHTML)close()});
 window.addEventListener('hashchange',()=>{/(access_token|error_code)=/.test(location.hash)?readAuthHash().then(route):route()});
