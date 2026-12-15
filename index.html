@@ -58,9 +58,10 @@ main{max-width:760px;margin:0 auto;padding:8px 20px 130px}
 .trip b{font-size:20px;display:block;letter-spacing:-.03em}
 .trip span{color:var(--soft);font-size:14px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:20px}
+@media (max-width:520px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.stat:first-child{grid-column:1/-1}.stat:first-child strong{font-size:28px}}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px}
 .stat small{display:block;color:var(--soft);font-size:12.5px;font-weight:500}
-.stat strong{font-size:clamp(15px,4vw,24px);font-weight:800;letter-spacing:-.04em}
+.stat strong{display:block;white-space:nowrap;font-size:clamp(17px,4.6vw,24px);font-weight:800;letter-spacing:-.04em}
 .stat:first-child strong{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
 .tabs{display:flex;gap:4px;margin:22px 0 6px;padding:4px;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .tabs button{flex:1;border:0;background:none;border-radius:10px;padding:6px 10px;min-height:40px;color:var(--soft)}
@@ -71,14 +72,14 @@ main{max-width:760px;margin:0 auto;padding:8px 20px 130px}
 .row .ic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ic.c-hosp{color:#8fb6ff}.ic.c-trans{color:#ffb27a}.ic.c-comida{color:#ff8fb1}.ic.c-passeio{color:#7ee0c3}.ic.c-compras{color:#c9a6ff}.ic.c-mercado{color:#ffd36e}.ic.c-outros{color:#bdbdc4}
 .row .tx{flex:1}
-.row .tx b{display:block;font-weight:600;letter-spacing:-.02em}
+.row .tx{min-width:0}.row .tx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;letter-spacing:-.02em}
 .row .tx span{font-size:13px;color:var(--soft)}
 .row .am{font-weight:700;text-align:end;white-space:nowrap;letter-spacing:-.02em}
 .row.pay .ic{background:var(--grad);border:0}
 .row button.rowb{all:unset;display:flex;gap:12px;align-items:center;flex:1;cursor:pointer;min-height:44px}
 .day{font-size:12.5px;font-weight:600;color:var(--dim);margin-top:18px}.day::first-letter{text-transform:uppercase}
 .fab{position:fixed;right:max(20px,calc(50vw - 360px));bottom:calc(22px + env(safe-area-inset-bottom));z-index:5;border-radius:999px;padding:12px 24px;box-shadow:0 10px 40px rgba(47,123,255,.35),0 4px 24px rgba(255,107,26,.3)}
-.bal{display:grid;grid-template-columns:7em minmax(0,1fr) 7.5em;gap:10px;align-items:center;padding:7px 0}
+.bal{display:grid;grid-template-columns:minmax(5.5em,11em) minmax(36px,1fr) auto;gap:10px;align-items:center;padding:7px 0}
 .bal .bar{height:10px;position:relative}
 .bal .bar i{position:absolute;top:0;height:100%;border-radius:99px}
 .bal .bar::before{content:"";position:absolute;left:50%;top:-6px;bottom:-6px;border-left:1px solid var(--line)}
@@ -115,7 +116,7 @@ main{max-width:760px;margin:0 auto;padding:8px 20px 130px}
 .addp input{flex:1}
 .auth{max-width:420px;margin:24px auto 0;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px}
 .auth .seg{margin-bottom:14px}.auth button.pri{width:100%;margin-top:16px}.pwbox{position:relative}.pwbox input{padding-right:52px}.eye{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:44px;height:40px;min-height:0;padding:0;border:0;background:none;color:var(--soft);display:grid;place-items:center;border-radius:10px}.eye:hover{color:#fff}.eye svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.auth .ok{color:#7fd6a0;margin-top:8px}.auth .err{color:#ff8a8a;font-size:14px;min-height:18px;margin-top:8px}
+.auth .ok{color:#7fd6a0;margin-top:8px}.auth .err{color:#ff8a8a;font-size:14px;min-height:0;margin-top:10px}.auth .err:empty{display:none}
 .who{font-size:13px;color:var(--soft);margin-inline:6px 4px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;font-size:14px;margin-top:28px;color:var(--soft)}
 .note b{color:#fff}
@@ -133,6 +134,10 @@ a.wa{background:#25d366;color:#04140a}
 .final h2{margin-top:0;font-size:28px;letter-spacing:-.05em}
 .final .xfer{background:var(--card2)}
 .tag{font-size:11.5px;font-weight:600;background:rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:3px 9px;margin-inline-start:8px;vertical-align:middle;letter-spacing:0}
+.sumt th+th,.sumt td+td{padding-inline-start:12px;white-space:nowrap}@media (max-width:420px){.sumt{font-size:14px!important}}
+.hint button.link{padding:0;min-height:0;font-size:inherit;color:var(--ink);vertical-align:baseline}
+@media (max-width:560px){main .sync{text-align:start;padding-right:140px}}
+@media (max-width:420px){.bal{grid-template-columns:minmax(0,1fr) 32px auto;gap:8px}.bal .v{font-size:14.5px}}
 .sync{font-size:12.5px;color:var(--dim);text-align:center;margin-top:28px}
 @media(max-width:600px){.bal{grid-template-columns:6em minmax(0,1fr) 7em}}
 @media(prefers-reduced-motion:no-preference){.sheet{animation:up .22s cubic-bezier(.2,.8,.2,1)}@keyframes up{from{transform:translateY(30px);opacity:.4}}}
@@ -275,7 +280,7 @@ let authMode='in',recovering=false,authNote='';
 function renderAuth(invite){
  document.title=APP;document.body.classList.add('home');$('#topact').innerHTML='';
  const m=authMode;
- $('#hd').innerHTML=m==='newpw'?`<h1>Crie uma<br>senha nova.</h1><p class="sub">Você entrou pelo link do e-mail. Escolha a nova senha para continuar.</p>`:m==='forgot'?`<h1>Esqueceu<br>a senha?</h1><p class="sub">Digite o e-mail da sua conta. Vamos mandar um link para você criar uma senha nova.</p>`:invite?`<h1>Você foi convidado<br>para uma viagem.</h1><p class="sub">Entre ou crie sua conta para ver e registrar as despesas. A viagem fica salva na sua conta.</p>`:`<h1>Divida a viagem.<br>Não a amizade.</h1><p class="sub">Registre quem pagou o quê e o ${esc(APP)} diz, no fim, quem acerta com quem. Cada pessoa vê só as viagens de que participa.</p>`;
+ $('#hd').innerHTML=m==='newpw'?`<h1>Crie uma<br>senha nova.</h1><p class="sub">Você entrou pelo link do e-mail. Escolha a nova senha para continuar.</p>`:m==='forgot'?`<h1>Esqueceu<br>a senha?</h1><p class="sub">Digite o e-mail da sua conta. Vamos mandar um link para você criar uma senha nova.</p>`:invite?`<h1>Você recebeu<br>um convite.</h1><p class="sub">Entre ou crie sua conta para ver e registrar as despesas. A viagem fica salva na sua conta.</p>`:`<h1>Divida a viagem.<br>Não a amizade.</h1><p class="sub">Registre quem pagou o quê e o ${esc(APP)} diz, no fim, quem acerta com quem. Cada pessoa vê só as viagens de que participa.</p>`;
  const seg=m==='in'||m==='up'?`<div class="seg" role="group"><button type="button" data-auth="in" aria-pressed="${m==='in'}">Entrar</button><button type="button" data-auth="up" aria-pressed="${m==='up'}">Criar conta</button></div>`:'';
  const em=m==='newpw'?'':`<label for="au">E-mail</label><input id="au" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="seuemail@exemplo.com" maxlength="120">`;
  const pw=m==='forgot'?'':`<label for="ap">${m==='newpw'?'Nova senha':'Senha'}</label><div class="pwbox"><input id="ap" type="password" autocomplete="${m==='in'?'current-password':'new-password'}" placeholder="mínimo 6 caracteres"><button type="button" class="eye" data-a="togglepw" aria-label="Mostrar senha" aria-pressed="false">${EYE}</button></div>`;
@@ -306,6 +311,7 @@ function renderHome(){
  <h2>Recebeu um convite?</h2><form class="join" id="fjoin"><input id="jl" placeholder="Cole aqui o link da viagem" aria-label="Link da viagem"><button>Abrir</button></form>
  <div class="note"><b>Como instalar no celular:</b> no iPhone, abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". No Android, abra no Chrome, toque no menu ⋮ e depois em "Adicionar à tela inicial" ou "Instalar app".</div>`;
 }
+const fmtDetail=d=>String(d).replace(/\((-?)(\d+),(\d{2})\)/g,(m,s,a,b)=>'('+M((s?-1:1)*(Number(a)*100+Number(b)))+')');
 function renderTrip(){
  if(!cur)return;
  document.body.classList.remove('home');topUser();
@@ -331,7 +337,7 @@ function renderTrip(){
   h+='<h2>Saldos</h2><p class="hint">Positivo: tem a receber. Negativo: tem a pagar.</p>';
   h+=cur.people.map(p=>{const v=b[p.id]||0;const w=Math.abs(v)/max*50;return`<div class="bal"><span>${esc(p.name)}</span><div class="bar"><i style="${v>=0?'left:50%':'right:50%'};width:${w}%;background:${v>=0?'linear-gradient(90deg,#2f7bff,#6aa8ff)':'linear-gradient(270deg,#ff6b1a,#ff9a5c)'}"></i></div><span class="v ${v>0?'pos':v<0?'neg':''}">${v>0?'+':''}${M(v)}</span></div>`}).join('');
   if(!closed)h+='<h2>Quem paga quem</h2>'+xf;
-  h+=`<h2>Resumo por pessoa</h2><table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr><th style="text-align:start">Pessoa</th><th style="text-align:end">Pagou</th><th style="text-align:end">Consumiu</th></tr></thead><tbody>${cur.people.map(p=>`<tr style="border-top:1px solid var(--line)"><td style="padding:8px 0">${esc(p.name)}</td><td style="text-align:end">${M(paid[p.id])}</td><td style="text-align:end">${M(cons[p.id])}</td></tr>`).join('')}</tbody></table>
+  h+=`<h2>Resumo por pessoa</h2><table class="sumt" style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr><th style="text-align:start">Pessoa</th><th style="text-align:end">Pagou</th><th style="text-align:end">Consumiu</th></tr></thead><tbody>${cur.people.map(p=>`<tr style="border-top:1px solid var(--line)"><td style="padding:8px 0">${esc(p.name)}</td><td style="text-align:end">${M(paid[p.id])}</td><td style="text-align:end">${M(cons[p.id])}</td></tr>`).join('')}</tbody></table>
   <div class="acts">${closed?'<button class="link" data-a="reopen">Reabrir viagem</button>':'<span></span>'}<button data-a="sharesum">Compartilhar resumo</button></div>`;
  }else{
   h+=`<h2>Convidar a turma</h2><p class="hint">Mande o link de convite para a turma. Quem abrir entra com a própria conta e a viagem passa a aparecer para ela.</p><div class="share"><button class="pri" data-a="share">Compartilhar convite</button><button data-a="copylink">Copiar convite</button></div>${cur.is_owner?'<p class="hint">O link vazou ou foi parar no grupo errado? <button class="link" data-a="rotate">Trocar o link de convite</button>. O antigo para de funcionar, e quem já entrou continua na viagem.</p>':''}`;
@@ -339,12 +345,12 @@ function renderTrip(){
   h+=`<h2>Quem tem acesso</h2><p class="hint">Contas que entraram na viagem.${cur.is_owner?' Como você criou a viagem, pode remover alguém.':''}</p>`+mem.map(m=>`<div class="mem"><span>${esc(whoName(m.email))}${m.id===cur.me?' <small>(você)</small>':''}${m.owner?' <small>· criou a viagem</small>':''}</span>${cur.is_owner&&m.id!==cur.me?`<button class="link" data-rmm="${esc(m.id)}">Remover</button>`:''}</div>`).join('');
   h+='<h2>Participantes</h2>'+cur.people.map(p=>`<div class="person"><input value="${esc(p.name)}" data-pid="${esc(p.id)}" aria-label="Nome"><button class="link" data-rm="${esc(p.id)}">Remover</button></div>`).join('')+
   `<form class="addp" id="addp"><input id="np" placeholder="Nome da pessoa" aria-label="Nova pessoa"><button class="pri">Adicionar</button></form>
-  <h2>Viagem</h2><div class="grid2"><div><label for="tn">Nome</label><input id="tn" value="${esc(cur.name)}"></div><div><label for="tc">Moeda</label><select id="tc">${CUR.map(c=>`<option ${c===cur.cur?'selected':''}>${c}</option>`).join('')}</select></div></div>
+  <h2>Viagem</h2><div class="grid2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div><label for="tn">Nome</label><input id="tn" value="${esc(cur.name)}"></div><div><label for="tc">Moeda</label><select id="tc">${CUR.map(c=>`<option ${c===cur.cur?'selected':''}>${c}</option>`).join('')}</select></div></div>
   <div class="acts"><button class="link" data-a="leave">Sair desta viagem</button>${cur.is_owner?'<button class="link" data-a="deltrip">Apagar esta viagem para todos</button>':'<span></span>'}</div>`;
   const lg=cur.log||[];
-  if(lg.length)h+='<h2>Histórico</h2><p class="hint">O que cada pessoa fez por último nesta viagem.</p><ul class="log">'+lg.map(l=>`<li><b>${esc(whoName(l.who))}</b> ${esc(l.action)}${l.detail?' '+esc(l.detail):''}<time>${esc(new Date(l.at).toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</time></li>`).join('')+'</ul>';
+  if(lg.length)h+='<h2>Histórico</h2><p class="hint">O que cada pessoa fez por último nesta viagem.</p><ul class="log">'+lg.map(l=>`<li><b>${esc(whoName(l.who))}</b> ${esc(l.action)}${l.detail?' '+esc(fmtDetail(l.detail)):''}<time>${esc(new Date(l.at).toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</time></li>`).join('')+'</ul>';
  }
- h+=`<p class="sync">Atualiza sozinho a cada poucos segundos${lastSync?' · última: '+new Date(lastSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):''}</p>`;
+ h+=`<p class="sync">${lastSync?'Atualizado às '+new Date(lastSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Atualiza sozinho'}</p>`;
  const mn=$('#mn');const fa=document.activeElement;if(tab==='pessoas'&&fa&&mn.contains(fa)&&fa.tagName==='INPUT')return;
  mn.innerHTML=h+(tab!=='pessoas'&&!closed&&cur.people.length?'<button class="pri fab" data-a="newexp">+ Despesa</button>':'')+(tab!=='pessoas'&&!cur.people.length?'<p class="empty">Adicione os participantes na aba Pessoas.</p>':'');
 }
