@@ -112,7 +112,7 @@ main{max-width:760px;margin:0 auto;padding:8px 20px 130px}
 .addp input{flex:1}
 .auth{max-width:420px;margin:24px auto 0;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px}
 .auth .seg{margin-bottom:14px}.auth button.pri{width:100%;margin-top:16px}.auth .err{color:#ff8a8a;font-size:14px;min-height:18px;margin-top:8px}
-.who{font-size:13px;color:var(--soft);margin-inline:6px 4px;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who{font-size:13px;color:var(--soft);margin-inline:6px 4px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;font-size:14px;margin-top:28px;color:var(--soft)}
 .note b{color:#fff}
 textarea{width:100%;min-height:96px;font:14px/1.45 inherit;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);color:#fff;padding:12px}
@@ -164,8 +164,8 @@ const BASE=configured?CFG.supabaseUrl.replace(/\/$/,''):'';
 const SK='quito_session';
 let session=null;try{session=JSON.parse(localStorage.getItem(SK)||'null')}catch{}
 const saveSession=x=>{session=x;try{x?localStorage.setItem(SK,JSON.stringify(x)):localStorage.removeItem(SK)}catch{}};
-const userName=()=>session&&session.user&&((session.user.user_metadata||{}).username||(session.user.email||'').split('@')[0])||'';
-const toEmail=u=>u+'@quito.app';
+const userName=()=>session&&session.user&&(session.user.email||'').replace(/@quito\.app$/,'')||'';
+const toEmail=u=>u.includes('@')?u:u+'@quito.app';
 async function authCall(path,body,tok){
  const h={'Content-Type':'application/json',apikey:CFG.supabaseKey};if(tok)h.Authorization='Bearer '+tok;
  const r=await fetch(BASE+'/auth/v1/'+path,{method:'POST',headers:h,body:JSON.stringify(body||{})});
@@ -182,8 +182,9 @@ async function token(){
  return refreshing;
 }
 function authMsg(e){const m=String(e&&e.message||'');const c=String(e&&e.code||'');
- if(/invalid_credentials|Invalid login/i.test(c+m))return'Usuário ou senha incorretos.';
- if(/user_already_exists|already registered/i.test(c+m))return'Esse usuário já existe. Escolha outro ou entre com ele.';
+ if(/invalid_credentials|Invalid login/i.test(c+m))return'E-mail ou senha incorretos.';
+ if(/user_already_exists|already registered/i.test(c+m))return'Esse e-mail já tem conta. Toque em "Entrar".';
+ if(/email_address_invalid|invalid.*email|email.*invalid/i.test(c+m))return'Esse e-mail não é válido. Confira se digitou certo.';
  if(/weak_password|at least/i.test(c+m))return'A senha precisa ter pelo menos 6 caracteres.';
  if(/email_not_confirmed/i.test(c+m))return'Conta ainda não liberada. Avise quem administra o app.';
  if(/signup_disabled|not allowed/i.test(c+m))return'Cadastro desativado no momento.';
@@ -248,10 +249,10 @@ function renderAuth(invite){
  document.title=APP;document.body.classList.add('home');$('#topact').innerHTML='';
  $('#hd').innerHTML=invite?`<h1>Você foi convidado<br>para uma viagem.</h1><p class="sub">Entre ou crie seu usuário para ver e registrar as despesas. A viagem fica salva na sua conta.</p>`:`<h1>Divida a viagem.<br>Não a amizade.</h1><p class="sub">Registre quem pagou o quê e o ${esc(APP)} diz, no fim, quem acerta com quem. Cada pessoa vê só as viagens de que participa.</p>`;
  $('#mn').innerHTML=`<form class="auth" id="fauth" novalidate><div class="seg" role="group"><button type="button" data-auth="in" aria-pressed="${authMode==='in'}">Entrar</button><button type="button" data-auth="up" aria-pressed="${authMode==='up'}">Criar conta</button></div>
- <label for="au">Usuário</label><input id="au" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: luana" maxlength="30">
+ <label for="au">E-mail</label><input id="au" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="seuemail@exemplo.com" maxlength="120">
  <label for="ap">Senha</label><input id="ap" type="password" autocomplete="${authMode==='up'?'new-password':'current-password'}" placeholder="mínimo 6 caracteres">
  <p class="err" id="aerr"></p><button class="pri">${authMode==='up'?'Criar conta e entrar':'Entrar'}</button>
- <p class="hint" style="margin-top:12px">${authMode==='up'?'Use letras minúsculas, números, ponto, hífen ou _. Não precisa de e-mail. Guarde bem a senha: ainda não há "esqueci minha senha".':'Primeira vez aqui? Toque em "Criar conta".'}</p></form>`;
+ <p class="hint" style="margin-top:12px">${authMode==='up'?'Use o seu e-mail, ele é o seu login. Não enviamos nada para ele. Guarde bem a senha: ainda não há "esqueci minha senha".':'Primeira vez aqui? Toque em "Criar conta".'}</p></form>`;
 }
 function renderHome(){
  document.title=APP;
@@ -400,10 +401,10 @@ document.addEventListener('change',async e=>{const t=e.target;if(!cur||cur._load
 });
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const btn=f.querySelector('button.pri');
  if(f.id==='fauth'){const u=$('#au').value.trim().toLowerCase(),pw=$('#ap').value,er=$('#aerr');
-  if(!/^[a-z0-9._-]{3,30}$/.test(u)){er.textContent='Usuário com 3 a 30 caracteres: letras minúsculas, números, ponto, hífen ou _.';return}
+  if(authMode==='up'?!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(u):!/^[^\s@]+(@[^\s@]+\.[^\s@]{2,})?$/.test(u)){er.textContent='Digite um e-mail válido, por exemplo maria@gmail.com.';return}
   if(pw.length<6){er.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
   er.textContent='';btn.disabled=true;btn.textContent='Aguarde…';
-  try{let j;if(authMode==='up'){j=await authCall('signup',{email:toEmail(u),password:pw,data:{username:u}});if(!j||!j.access_token)throw Object.assign(new Error('email_not_confirmed'),{code:'email_not_confirmed'})}
+  try{let j;if(authMode==='up'){j=await authCall('signup',{email:u,password:pw});if(!j||!j.access_token)throw Object.assign(new Error('email_not_confirmed'),{code:'email_not_confirmed'})}
    else j=await authCall('token?grant_type=password',{email:toEmail(u),password:pw});
    saveSession(withExp(j));await migrateLocal();route()}
   catch(x){er.textContent=authMsg(x);btn.disabled=false;btn.textContent=authMode==='up'?'Criar conta e entrar':'Entrar'}}
