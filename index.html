@@ -50,6 +50,9 @@ h1{font-size:clamp(40px,9vw,64px);line-height:1;font-weight:800;letter-spacing:-
 h2{font-size:22px;margin:30px 0 10px;font-weight:700;letter-spacing:-.035em}
 .sub{color:var(--soft);margin:8px 0 0;font-weight:500}
 main{max-width:760px;margin:0 auto;padding:8px 20px 130px}
+.ttl{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.ttl h1{min-width:0;overflow-wrap:anywhere}
+.edt{flex:none;display:inline-flex;align-items:center;gap:6px;margin-top:6px;min-height:38px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:600}.edt svg{width:16px;height:16px}
+@media(max-width:420px){.edt span{display:none}.edt{padding:0 11px}}
 .back{border:0;background:none;padding:4px 0;min-height:36px;color:var(--soft);font-weight:600}
 .back:hover{background:none;color:#fff}
 .trips{display:grid;gap:10px;margin-top:16px}
@@ -276,6 +279,7 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* ---------- telas ---------- */
 function topUser(extra){$('#topact').innerHTML=(extra||'')+(session?`<span class="who" title="Conectado como ${esc(userName())}">${esc(userName())}</span><button class="link" data-a="logout">Sair</button>`:'')}
 const EYE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',EYE_OFF='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.6-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+const PEN='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 let authMode='in',recovering=false,authNote='';
 function renderAuth(invite){
  document.title=APP;document.body.classList.add('home');$('#topact').innerHTML='';
@@ -320,7 +324,7 @@ function renderTrip(){
  if(cur._loading){$('#hd').innerHTML=back+'<h1>Carregando…</h1>';$('#mn').innerHTML=cur._err?'<p class="empty">Não foi possível carregar. Verifique a internet.</p><div class="acts"><span></span><button data-a="retry">Tentar de novo</button></div>':'<p class="empty">Carregando viagem…</p>';return}
  document.title=cur.name+' · '+APP;
  const closed=!!cur.closed_at;const {b,paid,cons}=balances();const tot=exps.filter(x=>x.kind!=='pay').reduce((a,x)=>a+x.amt,0);const n=cur.people.length||1;
- $('#hd').innerHTML=`${back}<h1>${esc(cur.name)}</h1><p class="sub">${cur.people.map(p=>esc(p.name)).join(', ')||'Sem participantes'}</p>
+ $('#hd').innerHTML=`${back}<div class="ttl"><h1>${esc(cur.name)}</h1><button class="edt" data-a="edittrip" aria-label="Editar nome da viagem" title="Editar nome">${PEN}<span>Editar</span></button></div><p class="sub">${cur.people.map(p=>esc(p.name)).join(', ')||'Sem participantes'}</p>
  <div class="stats"><div class="stat"><small>Total gasto</small><strong>${M(tot)}</strong></div><div class="stat"><small>Média por pessoa</small><strong>${M(Math.round(tot/n))}</strong></div><div class="stat"><small>Despesas</small><strong>${exps.filter(x=>x.kind!=='pay').length}</strong></div></div>${closed?`<span class="closed">Viagem encerrada em ${esc(new Date(cur.closed_at).toLocaleDateString('pt-BR',{day:'numeric',month:'short',year:'numeric'}))}</span>`:exps.length?'<div class="endrow"><button data-a="endtrip">Encerrar viagem</button></div>':''}`;
  const tabs=closed?[['acerto','Resumo'],['desp','Despesas'],['pessoas','Pessoas']]:[['desp','Despesas'],['acerto','Acerto'],['pessoas','Pessoas']];
  let h=`<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}">${l}</button>`).join('')}</div>`;
@@ -441,6 +445,8 @@ document.addEventListener('click',async e=>{
  else if(a==='sharesum')shareSheet(cur.closed_at?'Acerto final':'Resumo da viagem','Confira e mande para a turma.',summaryText());
  else if(a==='copyshare')copy(shareTxt,'Copiado. Agora é só colar no grupo.');
  else if(a==='nativeshare'){try{await navigator.share({text:shareTxt})}catch{}}
+ else if(a==='edittrip')sheet(`<h3>Editar viagem</h3><label for="etn">Nome da viagem</label><input id="etn" maxlength="80" value="${esc(cur.name)}"><label for="etc">Moeda</label><select id="etc">${CUR.map(c=>`<option ${c===cur.cur?'selected':''}>${c}</option>`).join('')}</select><p class="err" id="eterr"></p><div class="acts"><span></span><div class="r"><button data-a="close">Cancelar</button><button class="pri" data-a="savetrip">Salvar</button></div></div>`);
+ else if(a==='savetrip'){const n=$('#etn').value.trim(),c=$('#etc').value;if(!n){$('#eterr').textContent='Digite um nome para a viagem.';$('#etn').focus();return}t.disabled=true;t.textContent='Salvando…';const ok=await act(()=>rpc('update_trip',{p_id:cur.id,p_name:n.slice(0,80),p_cur:c}));if(ok)close();else{t.disabled=false;t.textContent='Salvar'}}
  else if(a==='endtrip')sheet(`<h3>Encerrar viagem</h3><p>O ${esc(APP)} vai fechar as contas e mostrar quem paga quem. Depois de encerrar, ninguém consegue lançar novas despesas, mas ainda dá para marcar os pagamentos. Se precisar, você pode reabrir depois.</p><div class="acts"><span></span><div class="r"><button data-a="close">Cancelar</button><button class="pri" data-a="endconfirm">Encerrar e ver acerto</button></div></div>`);
  else if(a==='endconfirm'){t.disabled=true;if(await act(()=>rpc('set_trip_closed',{p_id:cur.id,p_closed:true}))){close();tab='acerto';renderTrip();scrollTo(0,0)}else t.disabled=false}
  else if(a==='reopen'){if(t.dataset.sure){if(await act(()=>rpc('set_trip_closed',{p_id:cur.id,p_closed:false}))){tab='desp';renderTrip()}}else{t.dataset.sure=1;t.textContent='Toque de novo para reabrir'}}
@@ -452,7 +458,8 @@ document.addEventListener('click',async e=>{
  else if(a==='delexp'){if(t.dataset.sure){if(await act(()=>rpc('delete_expense',{p_trip:cur.id,p_id:ed.id})))close()}else{t.dataset.sure=1;t.textContent='Toque de novo para apagar'}}
  else if(a==='deltrip'){if(t.dataset.sure){const id=cur.id;busy++;try{await rpc('delete_trip',{p_id:id});busy--;go(null)}catch(er){busy--;fail(er)}}else{t.dataset.sure=1;t.textContent='Tem certeza? Toque de novo para apagar tudo'}}
 });
-document.addEventListener('input',e=>{const t=e.target;if(!t.closest('#fexp'))return;if(t.dataset.chk&&ed.mode!=='eq'){const i=document.querySelector(`[data-w="${CSS.escape(t.dataset.chk)}"]`);if(i){if(t.checked&&!i.value)i.value=ed.mode==='cot'?'1':'';if(!t.checked)i.value=''}}else if(t.dataset.w){const c=document.querySelector(`[data-chk="${CSS.escape(t.dataset.w)}"]`);if(c)c.checked=!!t.value.trim()&&t.value.trim()!=='0'}preview()});
+document.addEventListener('input',e=>{const t=e.target;if(t.id==='etn'){const r=$('#eterr');if(r)r.textContent=''}if(!t.closest('#fexp'))return;if(t.dataset.chk&&ed.mode!=='eq'){const i=document.querySelector(`[data-w="${CSS.escape(t.dataset.chk)}"]`);if(i){if(t.checked&&!i.value)i.value=ed.mode==='cot'?'1':'';if(!t.checked)i.value=''}}else if(t.dataset.w){const c=document.querySelector(`[data-chk="${CSS.escape(t.dataset.w)}"]`);if(c)c.checked=!!t.value.trim()&&t.value.trim()!=='0'}preview()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='etn'){e.preventDefault();const b=document.querySelector('[data-a=savetrip]');if(b&&!b.disabled)b.click()}});
 document.addEventListener('change',async e=>{const t=e.target;if(!cur||cur._loading)return;
  if(t.dataset.pid){const name=t.value.trim();if(!name)return;await act(()=>rpc('rename_person',{p_trip:cur.id,p_pid:t.dataset.pid,p_name:name.slice(0,40)}))}
  else if(t.id==='tn'&&t.value.trim())await act(()=>rpc('update_trip',{p_id:cur.id,p_name:t.value.trim().slice(0,80),p_cur:null}));
