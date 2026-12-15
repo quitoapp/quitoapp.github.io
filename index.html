@@ -111,7 +111,7 @@ main{max-width:760px;margin:0 auto;padding:8px 20px 130px}
 .addp{display:flex;gap:8px;margin-top:12px}
 .addp input{flex:1}
 .auth{max-width:420px;margin:24px auto 0;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px}
-.auth .seg{margin-bottom:14px}.auth button.pri{width:100%;margin-top:16px}.auth .err{color:#ff8a8a;font-size:14px;min-height:18px;margin-top:8px}
+.auth .seg{margin-bottom:14px}.auth button.pri{width:100%;margin-top:16px}.auth .ok{color:#7fd6a0;margin-top:8px}.auth .err{color:#ff8a8a;font-size:14px;min-height:18px;margin-top:8px}
 .who{font-size:13px;color:var(--soft);margin-inline:6px 4px;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;font-size:14px;margin-top:28px;color:var(--soft)}
 .note b{color:#fff}
@@ -166,9 +166,9 @@ let session=null;try{session=JSON.parse(localStorage.getItem(SK)||'null')}catch{
 const saveSession=x=>{session=x;try{x?localStorage.setItem(SK,JSON.stringify(x)):localStorage.removeItem(SK)}catch{}};
 const userName=()=>session&&session.user&&(session.user.email||'').replace(/@quito\.app$/,'')||'';
 const toEmail=u=>u.includes('@')?u:u+'@quito.app';
-async function authCall(path,body,tok){
+async function authCall(path,body,tok,method){
  const h={'Content-Type':'application/json',apikey:CFG.supabaseKey};if(tok)h.Authorization='Bearer '+tok;
- const r=await fetch(BASE+'/auth/v1/'+path,{method:'POST',headers:h,body:JSON.stringify(body||{})});
+ const r=await fetch(BASE+'/auth/v1/'+path,{method:method||'POST',headers:h,body:JSON.stringify(body||{})});
  let j=null;try{j=await r.json()}catch{}
  if(!r.ok){const e=new Error((j&&(j.msg||j.message||j.error_description||j.error))||('Erro '+r.status));e.code=j&&(j.error_code||j.code);e.status=r.status;throw e}
  return j;
@@ -185,6 +185,8 @@ function authMsg(e){const m=String(e&&e.message||'');const c=String(e&&e.code||'
  if(/invalid_credentials|Invalid login/i.test(c+m))return'E-mail ou senha incorretos.';
  if(/user_already_exists|already registered/i.test(c+m))return'Esse e-mail já tem conta. Toque em "Entrar".';
  if(/email_address_invalid|invalid.*email|email.*invalid/i.test(c+m))return'Esse e-mail não é válido. Confira se digitou certo.';
+ if(/email_address_not_authorized|not authorized/i.test(c+m))return'O envio de e-mails ainda não está liberado. Peça para quem administra o app trocar sua senha.';
+ if(/same_password/i.test(c+m))return'A nova senha precisa ser diferente da antiga.';
  if(/weak_password|at least/i.test(c+m))return'A senha precisa ter pelo menos 6 caracteres.';
  if(/email_not_confirmed/i.test(c+m))return'Conta ainda não liberada. Avise quem administra o app.';
  if(/signup_disabled|not allowed/i.test(c+m))return'Cadastro desativado no momento.';
@@ -233,7 +235,7 @@ const linkFor=id=>location.origin+location.pathname+'#'+id;
 function route(){
  const h=decodeURIComponent(location.hash.slice(1));
  clearInterval(poll);poll=null;
- if(configured&&!session){cur=null;exps=[];trips=null;close();renderAuth(isId(h));scrollTo(0,0);return}
+ if(configured&&(!session||recovering)){cur=null;exps=[];trips=null;close();renderAuth(isId(h));scrollTo(0,0);return}
  if(isId(h)){if(!cur||cur.id!==h){cur={id:h,people:[],_loading:true};exps=[];tab=nextTab||'desp'}nextTab=null;renderTrip();loadTrip(h);
   poll=setInterval(()=>{if(document.visibilityState==='visible'&&cur&&!$('#ovl').innerHTML)loadTrip(cur.id,true)},8000)}
  else{cur=null;exps=[];renderHome();loadHome()}
@@ -244,15 +246,29 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 
 /* ---------- telas ---------- */
 function topUser(extra){$('#topact').innerHTML=(extra||'')+(session?`<span class="who" title="Conectado como ${esc(userName())}">${esc(userName())}</span><button class="link" data-a="logout">Sair</button>`:'')}
-let authMode='in';
+let authMode='in',recovering=false,authNote='';
 function renderAuth(invite){
  document.title=APP;document.body.classList.add('home');$('#topact').innerHTML='';
- $('#hd').innerHTML=invite?`<h1>Você foi convidado<br>para uma viagem.</h1><p class="sub">Entre ou crie seu usuário para ver e registrar as despesas. A viagem fica salva na sua conta.</p>`:`<h1>Divida a viagem.<br>Não a amizade.</h1><p class="sub">Registre quem pagou o quê e o ${esc(APP)} diz, no fim, quem acerta com quem. Cada pessoa vê só as viagens de que participa.</p>`;
- $('#mn').innerHTML=`<form class="auth" id="fauth" novalidate><div class="seg" role="group"><button type="button" data-auth="in" aria-pressed="${authMode==='in'}">Entrar</button><button type="button" data-auth="up" aria-pressed="${authMode==='up'}">Criar conta</button></div>
- <label for="au">E-mail</label><input id="au" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="seuemail@exemplo.com" maxlength="120">
- <label for="ap">Senha</label><input id="ap" type="password" autocomplete="${authMode==='up'?'new-password':'current-password'}" placeholder="mínimo 6 caracteres">
- <p class="err" id="aerr"></p><button class="pri">${authMode==='up'?'Criar conta e entrar':'Entrar'}</button>
- <p class="hint" style="margin-top:12px">${authMode==='up'?'Use o seu e-mail, ele é o seu login. Não enviamos nada para ele. Guarde bem a senha: ainda não há "esqueci minha senha".':'Primeira vez aqui? Toque em "Criar conta".'}</p></form>`;
+ const m=authMode;
+ $('#hd').innerHTML=m==='newpw'?`<h1>Crie uma<br>senha nova.</h1><p class="sub">Você entrou pelo link do e-mail. Escolha a nova senha para continuar.</p>`:m==='forgot'?`<h1>Esqueceu<br>a senha?</h1><p class="sub">Digite o e-mail da sua conta. Vamos mandar um link para você criar uma senha nova.</p>`:invite?`<h1>Você foi convidado<br>para uma viagem.</h1><p class="sub">Entre ou crie sua conta para ver e registrar as despesas. A viagem fica salva na sua conta.</p>`:`<h1>Divida a viagem.<br>Não a amizade.</h1><p class="sub">Registre quem pagou o quê e o ${esc(APP)} diz, no fim, quem acerta com quem. Cada pessoa vê só as viagens de que participa.</p>`;
+ const seg=m==='in'||m==='up'?`<div class="seg" role="group"><button type="button" data-auth="in" aria-pressed="${m==='in'}">Entrar</button><button type="button" data-auth="up" aria-pressed="${m==='up'}">Criar conta</button></div>`:'';
+ const em=m==='newpw'?'':`<label for="au">E-mail</label><input id="au" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" placeholder="seuemail@exemplo.com" maxlength="120">`;
+ const pw=m==='forgot'?'':`<label for="ap">${m==='newpw'?'Nova senha':'Senha'}</label><input id="ap" type="password" autocomplete="${m==='in'?'current-password':'new-password'}" placeholder="mínimo 6 caracteres">`;
+ const lbl={in:'Entrar',up:'Criar conta e entrar',forgot:'Enviar link',newpw:'Salvar nova senha'}[m];
+ const foot={in:'<button type="button" class="link" data-auth="forgot">Esqueci minha senha</button>',up:'Use o seu e-mail, ele é o seu login. Se esquecer a senha, dá para receber um link nele para criar outra.',forgot:'<button type="button" class="link" data-auth="in">← Voltar para Entrar</button>',newpw:''}[m];
+ $('#mn').innerHTML=`<form class="auth" id="fauth" novalidate>${seg}${em}${pw}<p class="err" id="aerr"></p>${authNote?`<p class="hint ok" id="anote">${esc(authNote)}</p>`:''}<button class="pri">${lbl}</button>${foot?`<p class="hint" style="margin-top:12px">${foot}</p>`:''}</form>`;
+ authNote='';
+}
+/* volta do link de "esqueci minha senha" (Supabase manda os dados depois do #) */
+async function readAuthHash(){
+ const h=location.hash.slice(1);if(!/(access_token|error_code)=/.test(h))return;
+ const q=new URLSearchParams(h);history.replaceState(null,'',location.pathname+location.search);
+ if(q.get('error_code')||q.get('error')){authMode='forgot';authNote=/expired/i.test(q.get('error_code')||'')?'Esse link expirou ou já foi usado. Peça um novo abaixo.':'Não foi possível usar esse link. Peça um novo abaixo.';return}
+ const tk=q.get('access_token');
+ try{const r=await fetch(BASE+'/auth/v1/user',{headers:{apikey:CFG.supabaseKey,Authorization:'Bearer '+tk}});if(!r.ok)throw 0;const user=await r.json();
+  saveSession({access_token:tk,refresh_token:q.get('refresh_token'),expires_at:Number(q.get('expires_at'))||Math.floor(Date.now()/1000)+(Number(q.get('expires_in'))||3600),user});
+  if(q.get('type')==='recovery'){recovering=true;authMode='newpw'}}
+ catch{authMode='forgot';authNote='Não foi possível usar esse link. Peça um novo abaixo.'}
 }
 function renderHome(){
  document.title=APP;
@@ -366,7 +382,7 @@ async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(
 document.addEventListener('click',async e=>{
  const t=e.target.closest('[data-a],[data-auth],[data-open],[data-tab],[data-edit],[data-pay],[data-rm],[data-mode]');if(!t)return;
  if(t.dataset.a==='closeov'){if(e.target===t)close();return}
- if(t.dataset.auth){authMode=t.dataset.auth;const u=$('#au').value;renderAuth(isId(decodeURIComponent(location.hash.slice(1))));$('#au').value=u;return}
+ if(t.dataset.auth){authMode=t.dataset.auth;const ai=$('#au'),u=ai?ai.value:'';renderAuth(isId(decodeURIComponent(location.hash.slice(1))));if($('#au'))$('#au').value=u;return}
  if(t.dataset.open){go(t.dataset.open);return}
  if(t.dataset.tab){tab=t.dataset.tab;renderTrip();return}
  if(t.dataset.mode){const{p}=readParts();ed.mode=t.dataset.mode;const amt=parseMoney($('#xa').value);ed.parts={};const ids=Object.keys(p).filter(k=>p[k]>0);const s=!isNaN(amt)?split(amt,Object.fromEntries(ids.map(k=>[k,1]))):{};for(const k of ids)ed.parts[k]=ed.mode==='val'?(s[k]||0):1;for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b===t);drawParts();return}
@@ -400,7 +416,17 @@ document.addEventListener('change',async e=>{const t=e.target;if(!cur||cur._load
  else if(t.id==='tc')await act(()=>rpc('update_trip',{p_id:cur.id,p_name:null,p_cur:t.value}));
 });
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;const btn=f.querySelector('button.pri');
- if(f.id==='fauth'){const u=$('#au').value.trim().toLowerCase(),pw=$('#ap').value,er=$('#aerr');
+ if(f.id==='fauth'&&authMode==='forgot'){const u=$('#au').value.trim().toLowerCase(),er=$('#aerr');
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(u)){er.textContent='Digite o e-mail da sua conta.';return}
+  er.textContent='';btn.disabled=true;btn.textContent='Enviando…';
+  try{await authCall('recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{email:u});authMode='in';authNote='Pronto! Se esse e-mail tiver conta, chega um link em instantes. Olhe também o spam.';renderAuth(false);$('#au').value=u}
+  catch(x){er.textContent=authMsg(x);btn.disabled=false;btn.textContent='Enviar link'}}
+ else if(f.id==='fauth'&&authMode==='newpw'){const pw=$('#ap').value,er=$('#aerr');
+  if(pw.length<6){er.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
+  er.textContent='';btn.disabled=true;btn.textContent='Salvando…';
+  try{await authCall('user',{password:pw},await token(),'PUT');recovering=false;authMode='in';toast('Senha trocada. Você já está dentro.');route()}
+  catch(x){er.textContent=authMsg(x);btn.disabled=false;btn.textContent='Salvar nova senha'}}
+ else if(f.id==='fauth'){const u=$('#au').value.trim().toLowerCase(),pw=$('#ap').value,er=$('#aerr');
   if(authMode==='up'?!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(u):!/^[^\s@]+(@[^\s@]+\.[^\s@]{2,})?$/.test(u)){er.textContent='Digite um e-mail válido, por exemplo maria@gmail.com.';return}
   if(pw.length<6){er.textContent='A senha precisa ter pelo menos 6 caracteres.';return}
   er.textContent='';btn.disabled=true;btn.textContent='Aguarde…';
@@ -417,8 +443,8 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
  else if(f.id==='fjoin'){const v=$('#jl').value.trim();const m=v.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);if(m)go(m[0].toLowerCase());else toast('Não reconheci esse link. Peça para te mandarem de novo.')}
 });
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#ovl').innerHTML)close()});
-window.addEventListener('hashchange',route);
-if(configured)route();else renderHome();
+window.addEventListener('hashchange',()=>{/(access_token|error_code)=/.test(location.hash)?readAuthHash().then(route):route()});
+if(configured)readAuthHash().then(route);else renderHome();
 }
 </script>
 </body>
