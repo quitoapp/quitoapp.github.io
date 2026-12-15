@@ -6,5 +6,5 @@ window.APP_CONFIG = {
   supabaseKey: "sb_publishable_xVFti1i-ZUhMPszrFP3xnA_R3YUw_f9",
   // Trava anti-robô no cadastro, login e "esqueci minha senha" (Cloudflare Turnstile).
   // Cole aqui a Site Key do Turnstile. Vazio = sem verificação.
-  turnstileSiteKey: ""
+  turnstileSiteKey: "0x4AAAAAAGxTWrgN9a_uWUAJ"
 };
