@@ -53,6 +53,14 @@ main{max-width:760px;margin:0 auto;padding:8px 20px 130px}
 .ttl{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.ttl h1{min-width:0;overflow-wrap:anywhere}
 .edt{flex:none;display:inline-flex;align-items:center;gap:6px;margin-top:6px;min-height:38px;padding:0 14px;border-radius:999px;font-size:14px;font-weight:600}.edt svg{width:16px;height:16px}
 @media(max-width:420px){.edt span{display:none}.edt{padding:0 11px}}
+.pill .bell{position:relative;display:inline-flex;align-items:center;justify-content:center;width:36px;min-height:34px;padding:0;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--line);color:#fff;margin-inline-start:2px}.bell svg{width:18px;height:18px}
+.bell i{position:absolute;top:-5px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--orange);color:#fff;font:700 11px/18px Inter,system-ui,sans-serif;font-style:normal;letter-spacing:0;text-align:center;box-shadow:0 0 0 2px #000}
+.nlist{list-style:none;margin:8px 0 0;padding:0}.nitem{display:block;width:100%;text-align:start;background:none;border:0;border-top:1px solid var(--line);border-radius:0;padding:12px 0 12px 14px;font-weight:400;font-size:15px;line-height:1.4;min-height:0;position:relative}
+.nitem.new::before{content:"";position:absolute;left:0;top:19px;width:7px;height:7px;border-radius:50%;background:var(--orange)}.nitem small{display:block;color:var(--dim);font-size:12.5px;margin-top:3px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}.chip{min-height:38px;padding:0 16px;border-radius:999px;font-size:14.5px;font-weight:600}.chip.on{background:#fff;color:#000;border-color:#fff}.chip:disabled{opacity:.4}
+.mebox{margin:6px 0 18px}.mebox b{color:#fff;font-size:15.5px}.mebox p{margin:4px 0 0}.mebox .link{margin-top:6px;font-size:13.5px}
+#topact{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0}.pill{max-width:calc(100vw - 24px)}
+@media(max-width:440px){.who{max-width:120px}}@media(max-width:370px){.who{max-width:84px}}
 .back{border:0;background:none;padding:4px 0;min-height:36px;color:var(--soft);font-weight:600}
 .back:hover{background:none;color:#fff}
 .trips{display:grid;gap:10px;margin-top:16px}
@@ -233,6 +241,17 @@ async function migrateLocal(){let ids=[];try{ids=JSON.parse(localStorage.getItem
 
 let nextTab=null,trips=null,cur=null,exps=[],tab='desp',poll=null,busy=0,lastSync=0;
 const M=c=>money(c,cur&&cur.cur);
+/* ---------- avisos ---------- */
+let notif={unread:0,items:[]},notifT=null;
+async function loadNotifs(){if(!session||!configured)return;try{const r=await rpc('my_notifications');if(!r)return;const was=notif.unread;notif=r;if(notif.unread!==was&&$('#topact').innerHTML)topUser()}catch(e){console.error(e)}}
+function notifText(n){const m=v=>money(v,n.cur);const who=esc(n.actor),d=n.desc?`"${esc(n.desc)}"`:'';
+ if(n.kind==='pay')return n.you_paid?`<b>${who}</b> registrou que você pagou ${m(n.amt)} para ${esc(n.to||'alguém')}.`:`<b>${who}</b> registrou que ${esc(n.payer||'alguém')} te pagou ${m(n.amt)}.`;
+ const verb=n.kind==='edit'?'alterou a despesa':'lançou uma despesa para você:';
+ return `<b>${who}</b> ${verb} ${d} de ${m(n.amt)}.`+(n.share>0?` Sua parte: <b>${m(n.share)}</b>.`:n.you_paid?' Quem pagou foi você.':'')}
+function notifSheet(){const it=notif.items||[];
+ sheet(`<h3>Avisos</h3>${it.length?'<ul class="nlist">'+it.map(n=>`<li><button class="nitem${n.read?'':' new'}" data-open="${esc(n.trip)}"><span>${notifText(n)}</span><small>${esc(n.trip_name)} · ${esc(new Date(n.at).toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small></button></li>`).join('')+'</ul>':'<p class="empty">Nenhum aviso ainda. Quando alguém lançar uma despesa para você, ela aparece aqui.</p>'}
+ <p class="hint">Para receber avisos de uma viagem, escolha quem você é na aba Pessoas.</p><div class="acts"><span></span><button data-a="close">Fechar</button></div>`);
+ if(notif.unread){notif.unread=0;topUser();rpc('read_notifications').catch(console.error)}}
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),3500)}
 function fail(e){console.error(e);toast(navigator.onLine===false?'Sem internet. Tente de novo quando conectar.':'Não foi possível salvar: '+(e&&e.message||'erro desconhecido'))}
 const pname=id=>{const p=cur&&cur.people.find(x=>x.id===id);return p?p.name:'(removido)'};
@@ -260,7 +279,7 @@ const linkFor=id=>location.origin+location.pathname+'#'+id;
 const inviteLink=()=>location.origin+location.pathname+'#convite='+cur.invite;
 function route(){
  const h=decodeURIComponent(location.hash.slice(1));
- clearInterval(poll);poll=null;
+ clearInterval(poll);poll=null;if(!notifT)notifT=setInterval(()=>{if(document.visibilityState==='visible')loadNotifs()},30000);loadNotifs();
  if(configured&&(!session||recovering)){cur=null;exps=[];trips=null;close();renderAuth(isId(h)||!!inviteCode(h));scrollTo(0,0);return}
  const code=inviteCode(h);
  if(code){cur=null;exps=[];document.body.classList.remove('home');topUser();$('#hd').innerHTML='<h1>Entrando na viagem…</h1>';$('#mn').innerHTML='';
@@ -274,11 +293,12 @@ function route(){
  scrollTo(0,0);
 }
 const go=id=>{if(id)location.hash=id;else{history.pushState(null,'',location.pathname+location.search);route()}};
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cur&&!cur._missing)loadTrip(cur.id,true)});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;loadNotifs();if(cur&&!cur._missing)loadTrip(cur.id,true)});
 
 /* ---------- telas ---------- */
-function topUser(extra){$('#topact').innerHTML=(extra||'')+(session?`<span class="who" title="Conectado como ${esc(userName())}">${esc(userName())}</span><button class="link" data-a="logout">Sair</button>`:'')}
+function topUser(extra){$('#topact').innerHTML=(extra||'')+(session?`<button class="bell" data-a="notifs" aria-label="Avisos${notif.unread?': '+notif.unread+' novos':''}" title="Avisos">${BELL}${notif.unread?`<i>${notif.unread>9?'9+':notif.unread}</i>`:''}</button><span class="who" title="Conectado como ${esc(userName())}">${esc(userName())}</span><button class="link" data-a="logout">Sair</button>`:'')}
 const EYE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',EYE_OFF='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.9 8.4 2 12 2 12s3.5 7 10 7c1.9 0 3.6-.6 5-1.5M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+const BELL='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
 const PEN='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
 let authMode='in',recovering=false,authNote='';
 function renderAuth(invite){
@@ -316,6 +336,8 @@ function renderHome(){
  <div class="note"><b>Como instalar no celular:</b> no iPhone, abra no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". No Android, abra no Chrome, toque no menu ⋮ e depois em "Adicionar à tela inicial" ou "Instalar app".</div>`;
 }
 const fmtDetail=d=>String(d).replace(/\((-?)(\d+),(\d{2})\)/g,(m,s,a,b)=>'('+M((s?-1:1)*(Number(a)*100+Number(b)))+')');
+function meChips(){const taken={};for(const m of cur.members||[])if(m.person&&m.id!==cur.me)taken[m.person]=whoName(m.email);
+ return '<div class="chips">'+cur.people.map(p=>taken[p.id]?`<button class="chip" disabled title="Escolhida por ${esc(taken[p.id])}">${esc(p.name)}</button>`:`<button class="chip${cur.my_person===p.id?' on':''}" data-me="${cur.my_person===p.id?'':esc(p.id)}" aria-pressed="${cur.my_person===p.id}">${esc(p.name)}</button>`).join('')+'</div>'}
 function renderTrip(){
  if(!cur)return;
  document.body.classList.remove('home');topUser();
@@ -329,6 +351,8 @@ function renderTrip(){
  const tabs=closed?[['acerto','Resumo'],['desp','Despesas'],['pessoas','Pessoas']]:[['desp','Despesas'],['acerto','Acerto'],['pessoas','Pessoas']];
  let h=`<div class="tabs" role="tablist">${tabs.map(([k,l])=>`<button role="tab" aria-selected="${tab===k}" data-tab="${k}">${l}</button>`).join('')}</div>`;
  if(tab==='desp'){
+  let skip=false;try{skip=!!localStorage.getItem('quito_me_skip_'+cur.id)}catch{}
+  if(!cur.my_person&&cur.people.length&&!skip)h+=`<div class="note mebox"><b>Quem é você nesta viagem?</b><p>Escolha seu nome para receber um aviso quando alguém lançar uma despesa para você.</p>${meChips()}<button class="link" data-a="meskip">Não estou na lista</button></div>`;
   if(closed)h+='<p class="hint">Viagem encerrada: as despesas ficam só para consulta. Para mudar algo, reabra a viagem no Resumo final.</p>';
   if(!exps.length)h+='<p class="empty">Nenhuma despesa ainda. Toque em "+ Despesa" para registrar quem pagou o quê.</p>';
   else{const s=exps.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.at||0)-(a.at||0));let last='';for(const x of s){if(x.date!==last){h+=`<div class="day">${esc(fmtDate(x.date))}</div>`;last=x.date}
@@ -346,7 +370,8 @@ function renderTrip(){
  }else{
   h+=`<h2>Convidar a turma</h2><p class="hint">Mande o link de convite para a turma. Quem abrir entra com a própria conta e a viagem passa a aparecer para ela.</p><div class="share"><button class="pri" data-a="share">Compartilhar convite</button><button data-a="copylink">Copiar convite</button></div>${cur.is_owner?'<p class="hint">O link vazou ou foi parar no grupo errado? <button class="link" data-a="rotate">Trocar o link de convite</button>. O antigo para de funcionar, e quem já entrou continua na viagem.</p>':''}`;
   const mem=cur.members||[];
-  h+=`<h2>Quem tem acesso</h2><p class="hint">Contas que entraram na viagem.${cur.is_owner?' Como você criou a viagem, pode remover alguém.':''}</p>`+mem.map(m=>`<div class="mem"><span>${esc(whoName(m.email))}${m.id===cur.me?' <small>(você)</small>':''}${m.owner?' <small>· criou a viagem</small>':''}</span>${cur.is_owner&&m.id!==cur.me?`<button class="link" data-rmm="${esc(m.id)}">Remover</button>`:''}</div>`).join('');
+  h+=`<h2>Quem tem acesso</h2><p class="hint">Contas que entraram na viagem.${cur.is_owner?' Como você criou a viagem, pode remover alguém.':''}</p>`+mem.map(m=>`<div class="mem"><span>${esc(whoName(m.email))}${m.id===cur.me?' <small>(você)</small>':''}${m.person&&cur.people.some(p=>p.id===m.person)?` <small>· é ${esc(pname(m.person))}</small>`:''}${m.owner?' <small>· criou a viagem</small>':''}</span>${cur.is_owner&&m.id!==cur.me?`<button class="link" data-rmm="${esc(m.id)}">Remover</button>`:''}</div>`).join('');
+  h+=`<h2>Você nesta viagem</h2><p class="hint">${cur.my_person?`Você é <b>${esc(pname(cur.my_person))}</b> e recebe um aviso quando lançarem uma despesa para você. Toque no seu nome de novo para desfazer.`:'Escolha seu nome para receber um aviso quando alguém lançar uma despesa para você.'}</p>${meChips()}`;
   h+='<h2>Participantes</h2>'+cur.people.map(p=>`<div class="person"><input value="${esc(p.name)}" data-pid="${esc(p.id)}" aria-label="Nome"><button class="link" data-rm="${esc(p.id)}">Remover</button></div>`).join('')+
   `<form class="addp" id="addp"><input id="np" placeholder="Nome da pessoa" aria-label="Nova pessoa"><button class="pri">Adicionar</button></form>
   <h2>Viagem</h2><div class="grid2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div><label for="tn">Nome</label><input id="tn" value="${esc(cur.name)}"></div><div><label for="tc">Moeda</label><select id="tc">${CUR.map(c=>`<option ${c===cur.cur?'selected':''}>${c}</option>`).join('')}</select></div></div>
@@ -424,15 +449,16 @@ async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',async e=>{
- const t=e.target.closest('[data-a],[data-auth],[data-open],[data-tab],[data-edit],[data-pay],[data-rm],[data-rmm],[data-mode]');if(!t)return;
+ const t=e.target.closest('[data-a],[data-auth],[data-open],[data-tab],[data-edit],[data-pay],[data-rm],[data-rmm],[data-mode],[data-me]');if(!t)return;
  if(t.dataset.a==='closeov'){if(e.target===t)close();return}
  if(t.dataset.auth){authMode=t.dataset.auth;const ai=$('#au'),u=ai?ai.value:'';{const hh=decodeURIComponent(location.hash.slice(1));renderAuth(isId(hh)||!!inviteCode(hh))}if($('#au'))$('#au').value=u;return}
- if(t.dataset.open){go(t.dataset.open);return}
+ if(t.dataset.open){close();go(t.dataset.open);return}
  if(t.dataset.tab){tab=t.dataset.tab;renderTrip();return}
  if(t.dataset.mode){const{p}=readParts();ed.mode=t.dataset.mode;const amt=parseMoney($('#xa').value);ed.parts={};const ids=Object.keys(p).filter(k=>p[k]>0);const s=!isNaN(amt)?split(amt,Object.fromEntries(ids.map(k=>[k,1]))):{};for(const k of ids)ed.parts[k]=ed.mode==='val'?(s[k]||0):1;for(const b of document.querySelectorAll('[data-mode]'))b.setAttribute('aria-pressed',b===t);drawParts();return}
  if(t.dataset.edit){const x=exps.find(x=>x.id===t.dataset.edit);if(x&&cur.closed_at&&x.kind!=='pay'){toast('Viagem encerrada. Reabra no Resumo final para editar.');return}if(x)expForm(x);return}
  if(t.dataset.pay){const[f,to,a]=t.dataset.pay.split('|');t.disabled=true;if(await act(()=>rpc('save_expense',{p_trip:cur.id,p_id:uuid(),p_data:{kind:'pay',payer:f,to,amt:Number(a),date:today(),at:Date.now()}})))toast('Pagamento registrado.');return}
  if(t.dataset.rmm){if(t.dataset.sure){t.disabled=true;if(await act(()=>rpc('remove_member',{p_trip:cur.id,p_user:t.dataset.rmm})))toast('Pessoa removida da viagem. Troque o link de convite se ela ainda tiver o link.')}else{t.dataset.sure=1;t.textContent='Toque de novo para remover'}return}
+ if(t.dataset.me!==undefined){t.disabled=true;if(await act(()=>rpc('set_me',{p_trip:cur.id,p_pid:t.dataset.me||null})))toast(t.dataset.me?'Pronto! Você vai receber avisos das despesas lançadas para você.':'Ligação desfeita.');return}
  if(t.dataset.rm){const id=t.dataset.rm;if(exps.some(x=>x.payer===id||x.to===id||(x.parts&&x.parts[id]))){toast('Essa pessoa já aparece em despesas. Edite ou apague essas despesas antes.');return}
   await act(()=>rpc('remove_person',{p_trip:cur.id,p_pid:id}));return}
  const a=t.dataset.a;
@@ -445,6 +471,8 @@ document.addEventListener('click',async e=>{
  else if(a==='sharesum')shareSheet(cur.closed_at?'Acerto final':'Resumo da viagem','Confira e mande para a turma.',summaryText());
  else if(a==='copyshare')copy(shareTxt,'Copiado. Agora é só colar no grupo.');
  else if(a==='nativeshare'){try{await navigator.share({text:shareTxt})}catch{}}
+ else if(a==='notifs')notifSheet();
+ else if(a==='meskip'){try{localStorage.setItem('quito_me_skip_'+cur.id,'1')}catch{}renderTrip()}
  else if(a==='edittrip')sheet(`<h3>Editar viagem</h3><label for="etn">Nome da viagem</label><input id="etn" maxlength="80" value="${esc(cur.name)}"><label for="etc">Moeda</label><select id="etc">${CUR.map(c=>`<option ${c===cur.cur?'selected':''}>${c}</option>`).join('')}</select><p class="err" id="eterr"></p><div class="acts"><span></span><div class="r"><button data-a="close">Cancelar</button><button class="pri" data-a="savetrip">Salvar</button></div></div>`);
  else if(a==='savetrip'){const n=$('#etn').value.trim(),c=$('#etc').value;if(!n){$('#eterr').textContent='Digite um nome para a viagem.';$('#etn').focus();return}t.disabled=true;t.textContent='Salvando…';const ok=await act(()=>rpc('update_trip',{p_id:cur.id,p_name:n.slice(0,80),p_cur:c}));if(ok)close();else{t.disabled=false;t.textContent='Salvar'}}
  else if(a==='endtrip')sheet(`<h3>Encerrar viagem</h3><p>O ${esc(APP)} vai fechar as contas e mostrar quem paga quem. Depois de encerrar, ninguém consegue lançar novas despesas, mas ainda dá para marcar os pagamentos. Se precisar, você pode reabrir depois.</p><div class="acts"><span></span><div class="r"><button data-a="close">Cancelar</button><button class="pri" data-a="endconfirm">Encerrar e ver acerto</button></div></div>`);
