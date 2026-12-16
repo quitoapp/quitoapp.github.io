@@ -61,6 +61,7 @@ main{max-width:760px;margin:0 auto;padding:8px 20px 130px}
 .mebox{margin:6px 0 18px}.mebox b{color:#fff;font-size:15.5px}.mebox p{margin:4px 0 0}.mebox .link{margin-top:6px;font-size:13.5px}
 #topact{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0}.pill{max-width:calc(100vw - 24px)}
 @media(max-width:440px){.who{max-width:120px}}@media(max-width:370px){.who{max-width:84px}}
+.pwrap{border-top:1px solid var(--line);padding:6px 0}.pwrap:first-of-type{border-top:0}.pmeta{font-size:13.5px;padding:0 2px 4px}.pmeta .ok{color:#7fd6a0;font-weight:600}.pmeta .link{font-size:13.5px;padding:0;min-height:30px}
 .back{border:0;background:none;padding:4px 0;min-height:36px;color:var(--soft);font-weight:600}
 .back:hover{background:none;color:#fff}
 .trips{display:grid;gap:10px;margin-top:16px}
@@ -371,8 +372,8 @@ function renderTrip(){
   h+=`<h2>Convidar a turma</h2><p class="hint">Mande o link de convite para a turma. Quem abrir entra com a própria conta e a viagem passa a aparecer para ela.</p><div class="share"><button class="pri" data-a="share">Compartilhar convite</button><button data-a="copylink">Copiar convite</button></div>${cur.is_owner?'<p class="hint">O link vazou ou foi parar no grupo errado? <button class="link" data-a="rotate">Trocar o link de convite</button>. O antigo para de funcionar, e quem já entrou continua na viagem.</p>':''}`;
   const mem=cur.members||[];
   h+=`<h2>Quem tem acesso</h2><p class="hint">Contas que entraram na viagem.${cur.is_owner?' Como você criou a viagem, pode remover alguém.':''}</p>`+mem.map(m=>`<div class="mem"><span>${esc(whoName(m.email))}${m.id===cur.me?' <small>(você)</small>':''}${m.person&&cur.people.some(p=>p.id===m.person)?` <small>· é ${esc(pname(m.person))}</small>`:''}${m.owner?' <small>· criou a viagem</small>':''}</span>${cur.is_owner&&m.id!==cur.me?`<button class="link" data-rmm="${esc(m.id)}">Remover</button>`:''}</div>`).join('');
-  h+=`<h2>Você nesta viagem</h2><p class="hint">${cur.my_person?`Você é <b>${esc(pname(cur.my_person))}</b> e recebe um aviso quando lançarem uma despesa para você. Toque no seu nome de novo para desfazer.`:'Escolha seu nome para receber um aviso quando alguém lançar uma despesa para você.'}</p>${meChips()}`;
-  h+='<h2>Participantes</h2>'+cur.people.map(p=>`<div class="person"><input value="${esc(p.name)}" data-pid="${esc(p.id)}" aria-label="Nome"><button class="link" data-rm="${esc(p.id)}">Remover</button></div>`).join('')+
+  h+=`<h2>Você nesta viagem</h2><p class="hint">${cur.my_person?`Você é <b>${esc(pname(cur.my_person))}</b> e recebe um aviso quando lançarem uma despesa para você. Toque no seu nome de novo para desfazer. <button class="link" data-a="myname">Editar meu nome</button>`:'Escolha seu nome para receber um aviso quando alguém lançar uma despesa para você.'}</p>${meChips()}`;
+  h+='<h2>Participantes</h2><p class="hint">Mande para cada pessoa o convite com o nome dela. Quem entra por ele já fica ligado ao próprio nome e recebe os avisos.</p>'+cur.people.map(p=>{const mm=(cur.members||[]).find(m=>m.person===p.id);return`<div class="pwrap"><div class="person"><input value="${esc(p.name)}" data-pid="${esc(p.id)}" aria-label="Nome"><button class="link" data-rm="${esc(p.id)}">Remover</button></div><div class="pmeta">${mm?`<span class="ok">✓ ${mm.id===cur.me?'É você':'Conta ligada: '+esc(whoName(mm.email))}</span>`:`<button class="link" data-pinv="${esc(p.id)}">Enviar convite só para ${esc(p.name)}</button>`}</div></div>`}).join('')+
   `<form class="addp" id="addp"><input id="np" placeholder="Nome da pessoa" aria-label="Nova pessoa"><button class="pri">Adicionar</button></form>
   <h2>Viagem</h2><div class="grid2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div><label for="tn">Nome</label><input id="tn" value="${esc(cur.name)}"></div><div><label for="tc">Moeda</label><select id="tc">${CUR.map(c=>`<option ${c===cur.cur?'selected':''}>${c}</option>`).join('')}</select></div></div>
   <div class="acts"><button class="link" data-a="leave">Sair desta viagem</button>${cur.is_owner?'<button class="link" data-a="deltrip">Apagar esta viagem para todos</button>':'<span></span>'}</div>`;
@@ -442,6 +443,8 @@ function shareSheet(title,hint,txt){shareTxt=txt;
  sheet(`<h3>${esc(title)}</h3><p class="hint">${esc(hint)}</p><textarea readonly rows="6">${esc(txt)}</textarea>
  <div class="shbtns"><a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Enviar no WhatsApp</a><button data-a="copyshare">Copiar</button>${mobileShare?'<button data-a="nativeshare">Outros apps</button>':''}</div>
  <div class="acts"><span></span><button class="link" data-a="close">Fechar</button></div>`)}
+async function personInvite(id){const nm=pname(id);let c;try{c=await rpc('person_invite',{p_trip:cur.id,p_pid:id})}catch(e){fail(e);return}
+ shareSheet('Convite para '+nm,`Este link é só para ${nm}. Quem entrar por ele já fica como ${nm} na viagem e recebe os avisos das despesas. Depois dá para mudar o próprio nome.`,`Oi, ${nm}! Entra na viagem "${cur.name}" no ${APP} por este link, ele já está ligado ao seu nome: ${location.origin+location.pathname}#convite=${c}`)}
 function shareLink(){shareSheet('Convidar a turma','Mande este link no grupo. Quem abrir entra com a própria conta e já pode registrar despesas.',`Bora registrar os gastos da viagem "${cur.name}" no ${APP}: ${inviteLink()}`)}
 function summaryText(){const{b,paid,cons}=balances();const tot=exps.filter(x=>x.kind!=='pay').reduce((a,x)=>a+x.amt,0);const st=settle(b);
  return `*${cur.name}*${cur.closed_at?' (viagem encerrada)':''}\nTotal gasto: ${M(tot)}\n\n*Por pessoa (pagou / consumiu)*\n${cur.people.map(p=>`${p.name}: ${M(paid[p.id])} / ${M(cons[p.id])}`).join('\n')}\n\n*Quem paga quem*\n${st.length?st.map(s=>`${pname(s.from)} paga ${M(s.amt)} para ${pname(s.to)}`).join('\n'):'Ninguém deve nada.'}\n\n${linkFor(cur.id)}`}
@@ -449,7 +452,7 @@ async function copy(txt,msg){try{await navigator.clipboard.writeText(txt);toast(
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',async e=>{
- const t=e.target.closest('[data-a],[data-auth],[data-open],[data-tab],[data-edit],[data-pay],[data-rm],[data-rmm],[data-mode],[data-me]');if(!t)return;
+ const t=e.target.closest('[data-a],[data-auth],[data-open],[data-tab],[data-edit],[data-pay],[data-rm],[data-rmm],[data-mode],[data-me],[data-pinv]');if(!t)return;
  if(t.dataset.a==='closeov'){if(e.target===t)close();return}
  if(t.dataset.auth){authMode=t.dataset.auth;const ai=$('#au'),u=ai?ai.value:'';{const hh=decodeURIComponent(location.hash.slice(1));renderAuth(isId(hh)||!!inviteCode(hh))}if($('#au'))$('#au').value=u;return}
  if(t.dataset.open){close();go(t.dataset.open);return}
@@ -458,6 +461,7 @@ document.addEventListener('click',async e=>{
  if(t.dataset.edit){const x=exps.find(x=>x.id===t.dataset.edit);if(x&&cur.closed_at&&x.kind!=='pay'){toast('Viagem encerrada. Reabra no Resumo final para editar.');return}if(x)expForm(x);return}
  if(t.dataset.pay){const[f,to,a]=t.dataset.pay.split('|');t.disabled=true;if(await act(()=>rpc('save_expense',{p_trip:cur.id,p_id:uuid(),p_data:{kind:'pay',payer:f,to,amt:Number(a),date:today(),at:Date.now()}})))toast('Pagamento registrado.');return}
  if(t.dataset.rmm){if(t.dataset.sure){t.disabled=true;if(await act(()=>rpc('remove_member',{p_trip:cur.id,p_user:t.dataset.rmm})))toast('Pessoa removida da viagem. Troque o link de convite se ela ainda tiver o link.')}else{t.dataset.sure=1;t.textContent='Toque de novo para remover'}return}
+ if(t.dataset.pinv){personInvite(t.dataset.pinv);return}
  if(t.dataset.me!==undefined){t.disabled=true;if(await act(()=>rpc('set_me',{p_trip:cur.id,p_pid:t.dataset.me||null})))toast(t.dataset.me?'Pronto! Você vai receber avisos das despesas lançadas para você.':'Ligação desfeita.');return}
  if(t.dataset.rm){const id=t.dataset.rm;if(exps.some(x=>x.payer===id||x.to===id||(x.parts&&x.parts[id]))){toast('Essa pessoa já aparece em despesas. Edite ou apague essas despesas antes.');return}
   await act(()=>rpc('remove_person',{p_trip:cur.id,p_pid:id}));return}
@@ -472,6 +476,7 @@ document.addEventListener('click',async e=>{
  else if(a==='copyshare')copy(shareTxt,'Copiado. Agora é só colar no grupo.');
  else if(a==='nativeshare'){try{await navigator.share({text:shareTxt})}catch{}}
  else if(a==='notifs')notifSheet();
+ else if(a==='myname')sheet(`<h3>Seu nome na viagem</h3><form id="fmyname"><label for="mnm">Nome</label><input id="mnm" maxlength="40" value="${esc(pname(cur.my_person))}"><div class="acts"><span></span><div class="r"><button type="button" data-a="close">Cancelar</button><button class="pri">Salvar</button></div></div></form>`);
  else if(a==='meskip'){try{localStorage.setItem('quito_me_skip_'+cur.id,'1')}catch{}renderTrip()}
  else if(a==='edittrip')sheet(`<h3>Editar viagem</h3><label for="etn">Nome da viagem</label><input id="etn" maxlength="80" value="${esc(cur.name)}"><label for="etc">Moeda</label><select id="etc">${CUR.map(c=>`<option ${c===cur.cur?'selected':''}>${c}</option>`).join('')}</select><p class="err" id="eterr"></p><div class="acts"><span></span><div class="r"><button data-a="close">Cancelar</button><button class="pri" data-a="savetrip">Salvar</button></div></div>`);
  else if(a==='savetrip'){const n=$('#etn').value.trim(),c=$('#etc').value;if(!n){$('#eterr').textContent='Digite um nome para a viagem.';$('#etn').focus();return}t.disabled=true;t.textContent='Salvando…';const ok=await act(()=>rpc('update_trip',{p_id:cur.id,p_name:n.slice(0,80),p_cur:c}));if(ok)close();else{t.disabled=false;t.textContent='Salvar'}}
@@ -519,7 +524,8 @@ document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target
   btn.disabled=true;btn.textContent='Criando…';
   try{const id=await rpc('create_trip',{p_name:name.slice(0,80),p_cur:$('#fc').value,p_start:$('#fd').value||today(),p_people:people});close();if(!people.length)nextTab='pessoas';go(id)}catch(er){fail(er);btn.disabled=false;btn.textContent='Criar'}}
  else if(f.id==='fexp')saveExp(btn);
- else if(f.id==='addp'){const n=$('#np').value.trim();if(!n)return;$('#np').value='';await act(()=>rpc('add_person',{p_trip:cur.id,p_pid:pid(),p_name:n.slice(0,40)}));const np=$('#np');if(np)np.focus()}
+ else if(f.id==='addp'){const n=$('#np').value.trim();if(!n)return;$('#np').value='';const id=pid();if(await act(()=>rpc('add_person',{p_trip:cur.id,p_pid:id,p_name:n.slice(0,40)})))personInvite(id)}
+ else if(f.id==='fmyname'){const n=$('#mnm').value.trim();if(!n)return;const b=f.querySelector('button.pri');b.disabled=true;if(await act(()=>rpc('rename_person',{p_trip:cur.id,p_pid:cur.my_person,p_name:n.slice(0,40)})))close();else b.disabled=false}
  else if(f.id==='fjoin'){const v=$('#jl').value.trim();const ci=v.match(/convite=([0-9a-f]{32})/i);const m=v.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);if(ci)location.hash='convite='+ci[1].toLowerCase();else if(m)go(m[0].toLowerCase());else toast('Não reconheci esse link. Peça para te mandarem de novo.')}
  else if(f.id==='femail'){const u=$('#ne').value.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(u)){toast('Digite um e-mail válido.');return}
   btn.disabled=true;try{const j=await authCall('user',{email:u},await token(),'PUT');
