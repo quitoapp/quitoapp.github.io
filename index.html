@@ -62,6 +62,7 @@ main{max-width:760px;margin:0 auto;padding:8px 20px 130px}
 #topact{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0}.pill{max-width:calc(100vw - 24px)}
 @media(max-width:440px){.who{max-width:120px}}@media(max-width:370px){.who{max-width:84px}}
 .pwrap{border-top:1px solid var(--line);padding:6px 0}.pwrap:first-of-type{border-top:0}.pmeta{font-size:13.5px;padding:0 2px 4px}.pmeta .ok{color:#7fd6a0;font-weight:600}.pmeta .link{font-size:13.5px;padding:0;min-height:30px}
+.pushbox{margin:16px 0 4px}.pushbox:empty{display:none}.pushbox b{color:#fff;font-size:15px}.pushbox p{margin:4px 0 0}.pushbox .pri{margin-top:12px;width:100%}
 .back{border:0;background:none;padding:4px 0;min-height:36px;color:var(--soft);font-weight:600}
 .back:hover{background:none;color:#fff}
 .trips{display:grid;gap:10px;margin-top:16px}
@@ -244,14 +245,44 @@ let nextTab=null,trips=null,cur=null,exps=[],tab='desp',poll=null,busy=0,lastSyn
 const M=c=>money(c,cur&&cur.cur);
 /* ---------- avisos ---------- */
 let notif={unread:0,items:[]},notifT=null;
-async function loadNotifs(){if(!session||!configured)return;try{const r=await rpc('my_notifications');if(!r)return;const was=notif.unread;notif=r;if(notif.unread!==was&&$('#topact').innerHTML)topUser()}catch(e){console.error(e)}}
+async function loadNotifs(){if(!session||!configured)return;syncPush();try{const r=await rpc('my_notifications');if(!r)return;const was=notif.unread;notif=r;if(notif.unread!==was&&$('#topact').innerHTML)topUser()}catch(e){console.error(e)}}
 function notifText(n){const m=v=>money(v,n.cur);const who=esc(n.actor),d=n.desc?`"${esc(n.desc)}"`:'';
  if(n.kind==='pay')return n.you_paid?`<b>${who}</b> registrou que você pagou ${m(n.amt)} para ${esc(n.to||'alguém')}.`:`<b>${who}</b> registrou que ${esc(n.payer||'alguém')} te pagou ${m(n.amt)}.`;
  const verb=n.kind==='edit'?'alterou a despesa':'lançou uma despesa para você:';
  return `<b>${who}</b> ${verb} ${d} de ${m(n.amt)}.`+(n.share>0?` Sua parte: <b>${m(n.share)}</b>.`:n.you_paid?' Quem pagou foi você.':'')}
+/* ---------- avisos no celular (push) ---------- */
+const swReg=('serviceWorker' in navigator)?navigator.serviceWorker.register('sw.js').catch(e=>{console.error(e);return null}):Promise.resolve(null);
+const isIOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const installed=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+async function pushState(){
+ if(isIOS&&!installed)return'ios-install';
+ if(!('PushManager' in window)||!('Notification' in window))return'unsupported';
+ const reg=await swReg;if(!reg)return'unsupported';
+ if(Notification.permission==='denied')return'denied';
+ const sub=await reg.pushManager.getSubscription();return sub&&Notification.permission==='granted'?'on':'off'}
+const b64u=s=>{const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+async function enablePush(btn){if(btn){btn.disabled=true;btn.textContent='Ativando…'}
+ try{const perm=await Notification.requestPermission();if(perm!=='granted'){toast('Você não permitiu os avisos. Dá para liberar depois nas configurações do navegador.');return}
+  const reg=await swReg;await navigator.serviceWorker.ready;
+  let sub=await reg.pushManager.getSubscription();
+  if(!sub){const r=await fetch(BASE+'/functions/v1/push?key=1');if(!r.ok)throw new Error('Erro '+r.status);const {key}=await r.json();
+   sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(key)})}
+  await rpc('save_push_sub',{p_sub:sub.toJSON()});toast('Pronto! Você vai receber os avisos neste aparelho.')}
+ catch(e){fail(e)}finally{fillPush()}}
+async function disablePush(){try{const reg=await swReg;const sub=reg&&await reg.pushManager.getSubscription();if(sub){await rpc('delete_push_sub',{p_endpoint:sub.endpoint}).catch(console.error);await sub.unsubscribe()}toast('Avisos desativados neste aparelho.')}catch(e){fail(e)}finally{fillPush()}}
+let pushSynced=false;
+async function syncPush(){if(pushSynced||!session)return;pushSynced=true;try{if(await pushState()!=='on')return;const sub=await (await swReg).pushManager.getSubscription();await rpc('save_push_sub',{p_sub:sub.toJSON()})}catch(e){console.error(e)}}
+async function forgetPush(){try{const reg=await swReg;const sub=reg&&await reg.pushManager.getSubscription();if(sub)await Promise.race([rpc('delete_push_sub',{p_endpoint:sub.endpoint}),new Promise(r=>setTimeout(r,2500))])}catch(e){console.error(e)}pushSynced=false}
+async function fillPush(){const els=document.querySelectorAll('[data-push]');if(!els.length)return;const st=await pushState().catch(()=>'unsupported');
+ const html={'ios-install':'<b>Avisos no celular</b><p>No iPhone, os avisos só chegam com o Quitô na tela de início. Toque em <b>Compartilhar</b> › <b>Adicionar à Tela de Início</b>, abra o Quitô por lá e ative aqui.</p>',
+  unsupported:'<b>Avisos no celular</b><p>Este navegador não recebe avisos com o app fechado. Os avisos continuam aparecendo no sininho.</p>',
+  denied:'<b>Avisos no celular bloqueados</b><p>Os avisos do Quitô estão bloqueados nas configurações do navegador ou do celular. Libere por lá e volte aqui.</p>',
+  off:'<b>Avisos no celular</b><p>Receba um aviso no celular, mesmo com o app fechado, quando lançarem uma despesa para você.</p><button class="pri" data-a="pushon">Ativar avisos no celular</button>',
+  on:'<b>✓ Avisos no celular ativados</b><p>Este aparelho recebe um aviso quando lançarem uma despesa para você. <button class="link" data-a="pushoff">Desativar</button></p>'}[st];
+ els.forEach(e=>{e.innerHTML=html;e.dataset.state=st})}
 function notifSheet(){const it=notif.items||[];
  sheet(`<h3>Avisos</h3>${it.length?'<ul class="nlist">'+it.map(n=>`<li><button class="nitem${n.read?'':' new'}" data-open="${esc(n.trip)}"><span>${notifText(n)}</span><small>${esc(n.trip_name)} · ${esc(new Date(n.at).toLocaleString('pt-BR',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</small></button></li>`).join('')+'</ul>':'<p class="empty">Nenhum aviso ainda. Quando alguém lançar uma despesa para você, ela aparece aqui.</p>'}
- <p class="hint">Para receber avisos de uma viagem, escolha quem você é na aba Pessoas.</p><div class="acts"><span></span><button data-a="close">Fechar</button></div>`);
+ <div class="note pushbox" data-push></div><p class="hint">Para receber avisos de uma viagem, escolha quem você é na aba Pessoas.</p><div class="acts"><span></span><button data-a="close">Fechar</button></div>`);fillPush();
  if(notif.unread){notif.unread=0;topUser();rpc('read_notifications').catch(console.error)}}
 function toast(t){const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),3500)}
 function fail(e){console.error(e);toast(navigator.onLine===false?'Sem internet. Tente de novo quando conectar.':'Não foi possível salvar: '+(e&&e.message||'erro desconhecido'))}
@@ -372,7 +403,7 @@ function renderTrip(){
   h+=`<h2>Convidar a turma</h2><p class="hint">Mande o link de convite para a turma. Quem abrir entra com a própria conta e a viagem passa a aparecer para ela.</p><div class="share"><button class="pri" data-a="share">Compartilhar convite</button><button data-a="copylink">Copiar convite</button></div>${cur.is_owner?'<p class="hint">O link vazou ou foi parar no grupo errado? <button class="link" data-a="rotate">Trocar o link de convite</button>. O antigo para de funcionar, e quem já entrou continua na viagem.</p>':''}`;
   const mem=cur.members||[];
   h+=`<h2>Quem tem acesso</h2><p class="hint">Contas que entraram na viagem.${cur.is_owner?' Como você criou a viagem, pode remover alguém.':''}</p>`+mem.map(m=>`<div class="mem"><span>${esc(whoName(m.email))}${m.id===cur.me?' <small>(você)</small>':''}${m.person&&cur.people.some(p=>p.id===m.person)?` <small>· é ${esc(pname(m.person))}</small>`:''}${m.owner?' <small>· criou a viagem</small>':''}</span>${cur.is_owner&&m.id!==cur.me?`<button class="link" data-rmm="${esc(m.id)}">Remover</button>`:''}</div>`).join('');
-  h+=`<h2>Você nesta viagem</h2><p class="hint">${cur.my_person?`Você é <b>${esc(pname(cur.my_person))}</b> e recebe um aviso quando lançarem uma despesa para você. Toque no seu nome de novo para desfazer. <button class="link" data-a="myname">Editar meu nome</button>`:'Escolha seu nome para receber um aviso quando alguém lançar uma despesa para você.'}</p>${meChips()}`;
+  h+=`<h2>Você nesta viagem</h2><p class="hint">${cur.my_person?`Você é <b>${esc(pname(cur.my_person))}</b> e recebe um aviso quando lançarem uma despesa para você. Toque no seu nome de novo para desfazer. <button class="link" data-a="myname">Editar meu nome</button>`:'Escolha seu nome para receber um aviso quando alguém lançar uma despesa para você.'}</p>${meChips()}${cur.my_person?'<div class="note pushbox" data-push></div>':''}`;
   h+='<h2>Participantes</h2><p class="hint">Mande para cada pessoa o convite com o nome dela. Quem entra por ele já fica ligado ao próprio nome e recebe os avisos.</p>'+cur.people.map(p=>{const mm=(cur.members||[]).find(m=>m.person===p.id);return`<div class="pwrap"><div class="person"><input value="${esc(p.name)}" data-pid="${esc(p.id)}" aria-label="Nome"><button class="link" data-rm="${esc(p.id)}">Remover</button></div><div class="pmeta">${mm?`<span class="ok">✓ ${mm.id===cur.me?'É você':'Conta ligada: '+esc(whoName(mm.email))}</span>`:`<button class="link" data-pinv="${esc(p.id)}">Enviar convite só para ${esc(p.name)}</button>`}</div></div>`}).join('')+
   `<form class="addp" id="addp"><input id="np" placeholder="Nome da pessoa" aria-label="Nova pessoa"><button class="pri">Adicionar</button></form>
   <h2>Viagem</h2><div class="grid2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)"><div><label for="tn">Nome</label><input id="tn" value="${esc(cur.name)}"></div><div><label for="tc">Moeda</label><select id="tc">${CUR.map(c=>`<option ${c===cur.cur?'selected':''}>${c}</option>`).join('')}</select></div></div>
@@ -382,7 +413,7 @@ function renderTrip(){
  }
  h+=`<p class="sync">${lastSync?'Atualizado às '+new Date(lastSync).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Atualiza sozinho'}</p>`;
  const mn=$('#mn');const fa=document.activeElement;if(tab==='pessoas'&&fa&&mn.contains(fa)&&fa.tagName==='INPUT')return;
- mn.innerHTML=h+(tab!=='pessoas'&&!closed&&cur.people.length?'<button class="pri fab" data-a="newexp">+ Despesa</button>':'')+(tab!=='pessoas'&&!cur.people.length?'<p class="empty">Adicione os participantes na aba Pessoas.</p>':'');
+ mn.innerHTML=h+(tab!=='pessoas'&&!closed&&cur.people.length?'<button class="pri fab" data-a="newexp">+ Despesa</button>':'')+(tab!=='pessoas'&&!cur.people.length?'<p class="empty">Adicione os participantes na aba Pessoas.</p>':'');fillPush();
 }
 
 /* ---------- formulários ---------- */
@@ -462,7 +493,7 @@ document.addEventListener('click',async e=>{
  if(t.dataset.pay){const[f,to,a]=t.dataset.pay.split('|');t.disabled=true;if(await act(()=>rpc('save_expense',{p_trip:cur.id,p_id:uuid(),p_data:{kind:'pay',payer:f,to,amt:Number(a),date:today(),at:Date.now()}})))toast('Pagamento registrado.');return}
  if(t.dataset.rmm){if(t.dataset.sure){t.disabled=true;if(await act(()=>rpc('remove_member',{p_trip:cur.id,p_user:t.dataset.rmm})))toast('Pessoa removida da viagem. Troque o link de convite se ela ainda tiver o link.')}else{t.dataset.sure=1;t.textContent='Toque de novo para remover'}return}
  if(t.dataset.pinv){personInvite(t.dataset.pinv);return}
- if(t.dataset.me!==undefined){t.disabled=true;if(await act(()=>rpc('set_me',{p_trip:cur.id,p_pid:t.dataset.me||null})))toast(t.dataset.me?'Pronto! Você vai receber avisos das despesas lançadas para você.':'Ligação desfeita.');return}
+ if(t.dataset.me!==undefined){t.disabled=true;if(await act(()=>rpc('set_me',{p_trip:cur.id,p_pid:t.dataset.me||null}))){toast(t.dataset.me?'Pronto! Você vai receber avisos das despesas lançadas para você.':'Ligação desfeita.');if(t.dataset.me&&['off','ios-install'].includes(await pushState().catch(()=>'')))sheet('<h3>Quer o aviso no celular?</h3><div class="note pushbox" data-push></div><div class="acts"><span></span><button data-a="close">Agora não</button></div>'),fillPush()}return}
  if(t.dataset.rm){const id=t.dataset.rm;if(exps.some(x=>x.payer===id||x.to===id||(x.parts&&x.parts[id]))){toast('Essa pessoa já aparece em despesas. Edite ou apague essas despesas antes.');return}
   await act(()=>rpc('remove_person',{p_trip:cur.id,p_pid:id}));return}
  const a=t.dataset.a;
@@ -476,6 +507,8 @@ document.addEventListener('click',async e=>{
  else if(a==='copyshare')copy(shareTxt,'Copiado. Agora é só colar no grupo.');
  else if(a==='nativeshare'){try{await navigator.share({text:shareTxt})}catch{}}
  else if(a==='notifs')notifSheet();
+ else if(a==='pushon')enablePush(t);
+ else if(a==='pushoff')disablePush();
  else if(a==='myname')sheet(`<h3>Seu nome na viagem</h3><form id="fmyname"><label for="mnm">Nome</label><input id="mnm" maxlength="40" value="${esc(pname(cur.my_person))}"><div class="acts"><span></span><div class="r"><button type="button" data-a="close">Cancelar</button><button class="pri">Salvar</button></div></div></form>`);
  else if(a==='meskip'){try{localStorage.setItem('quito_me_skip_'+cur.id,'1')}catch{}renderTrip()}
  else if(a==='edittrip')sheet(`<h3>Editar viagem</h3><label for="etn">Nome da viagem</label><input id="etn" maxlength="80" value="${esc(cur.name)}"><label for="etc">Moeda</label><select id="etc">${CUR.map(c=>`<option ${c===cur.cur?'selected':''}>${c}</option>`).join('')}</select><p class="err" id="eterr"></p><div class="acts"><span></span><div class="r"><button data-a="close">Cancelar</button><button class="pri" data-a="savetrip">Salvar</button></div></div>`);
@@ -487,7 +520,7 @@ document.addEventListener('click',async e=>{
  else if(a==='rotate'){if(t.dataset.sure){t.disabled=true;if(await act(()=>rpc('rotate_invite',{p_trip:cur.id})))toast('Link trocado. Mande o novo convite para quem ainda vai entrar.')}else{t.dataset.sure=1;t.textContent='Toque de novo para trocar o link'}}
  else if(a==='leave'){if(t.dataset.sure){busy++;try{await rpc('leave_trip',{p_id:cur.id});busy--;go(null)}catch(er){busy--;fail(er)}}else{t.dataset.sure=1;t.textContent='Toque de novo para sair (dá para voltar pelo link)'}}
  else if(a==='togglepw'){const i=$('#ap');const show=i.type==='password';i.type=show?'text':'password';t.setAttribute('aria-pressed',show);t.setAttribute('aria-label',show?'Esconder senha':'Mostrar senha');t.innerHTML=show?EYE_OFF:EYE;i.focus()}
- else if(a==='logout'){const tk=session&&session.access_token;saveSession(null);trips=null;cur=null;authMode='in';if(tk)authCall('logout',{},tk).catch(()=>{});go(null)}
+ else if(a==='logout'){await forgetPush();const tk=session&&session.access_token;saveSession(null);trips=null;cur=null;authMode='in';if(tk)authCall('logout',{},tk).catch(()=>{});go(null)}
  else if(a==='delexp'){if(t.dataset.sure){if(await act(()=>rpc('delete_expense',{p_trip:cur.id,p_id:ed.id})))close()}else{t.dataset.sure=1;t.textContent='Toque de novo para apagar'}}
  else if(a==='deltrip'){if(t.dataset.sure){const id=cur.id;busy++;try{await rpc('delete_trip',{p_id:id});busy--;go(null)}catch(er){busy--;fail(er)}}else{t.dataset.sure=1;t.textContent='Tem certeza? Toque de novo para apagar tudo'}}
 });
